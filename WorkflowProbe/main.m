@@ -120,6 +120,7 @@ static int Test(BOOL chatGPT,BOOL runner) {
                 printf("RUNNER_DELEGATE_ABI\t%s\t%s\n",name.UTF8String,rd.types?rd.types:"MISSING");
                 if (!rd.types || strcmp(rd.types,ownType)!=0) return 78;
             }
+            puts("RUNNER_CREATING");
             WFWorkflowRunnerClient *executor=[[(Class)NSClassFromString(@"WFShortcutsAppRunnerClient") alloc] initWithWorkflow:workflow state:nil runSource:@"SiriPlus18" input:[(id)NSClassFromString(@"WFContentCollection") collectionWithItems:@[]] remoteDialogPresenterEndpoint:nil requestOutput:YES];
             if (!executor) return 70;
             SP18WorkflowObserver *observer=[SP18WorkflowObserver new];executor.delegate=observer;
@@ -138,7 +139,7 @@ static int Test(BOOL chatGPT,BOOL runner) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW,25*NSEC_PER_SEC),dispatch_get_main_queue(),^{
                 if (observer.finished) return;[executor stop];puts("RUNNER_TIMEOUT");exit(75);
             });
-            [executor start];return -1;
+            puts("RUNNER_STARTING");[executor start];return -1;
         }
         WFWorkflowController *controller=[(Class)NSClassFromString(@"WFWorkflowController") new];
         SP18WorkflowObserver *observer=[SP18WorkflowObserver new];
@@ -167,7 +168,10 @@ static int Test(BOOL chatGPT,BOOL runner) {
         [controller run];
         return -1;
     } @catch (NSException *exception) {
-        printf("EXCEPTION\t%s\n",exception.name.UTF8String);return 70;
+        printf("EXCEPTION\t%s\n",exception.name.UTF8String);
+        // Only this synthetic text fixture may print bounded exception detail.
+        if (!chatGPT) printf("FIXTURE_EXCEPTION_REASON\t%s\n",[exception.reason substringToIndex:MIN(exception.reason.length,512)].UTF8String);
+        return 70;
     }
 }
 
