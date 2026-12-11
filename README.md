@@ -1,14 +1,16 @@
-# SiriPlus 18 — reimplementación experimental 0.1.5
+# SiriPlus 18 — reimplementación experimental 0.1.6
 
-## Corrección 0.1.6 en preparación
+## Corrección 0.1.6 instalada; comprobación de voz pendiente
 
-El usuario confirmó la limpieza de citas y la respuesta hablada en 0.1.5, pero oyó un aviso nativo de error antes de la respuesta de ChatGPT. Una traza nueva de tipos de eventos confirmó que `_invokeRequestTimeoutForReason:` se ejecuta 12 segundos después del reconocimiento, antes de llegar el texto de ChatGPT. Las fuentes 0.1.6 aplazan ese watchdog solo para la conexión y consulta que SiriPlus está atendiendo. Al entregar la respuesta se descarta el aviso; si falla el proveedor o vence el límite de SiriPlus, se libera el timeout original una vez. Al cerrar Siri o empezar otra consulta se descarta el timeout del turno anterior. Se conservan los límites de 18 segundos del cliente y 20 segundos de retención. La compilación e instalación de 0.1.6 siguen pendientes.
+El usuario confirmó la limpieza de citas y la respuesta hablada en 0.1.5, pero oyó un aviso nativo de error antes de la respuesta de ChatGPT. Una traza nueva de tipos de eventos confirmó que `_invokeRequestTimeoutForReason:` se ejecuta 12 segundos después del reconocimiento, antes de llegar el texto de ChatGPT. La versión 0.1.6 aplaza ese watchdog solo para la conexión y consulta que SiriPlus está atendiendo. Al entregar la respuesta se descarta el aviso; si falla el proveedor o vence el límite de SiriPlus, se libera el timeout original una vez. Al cerrar Siri o empezar otra consulta se descarta el timeout del turno anterior. Se conservan los límites de 18 segundos del cliente y 20 segundos de retención.
+
+0.1.6 está compilada con Apple Xcode / SDK 26.5 y el esquema RootHide en [GitHub Actions 48892422535](https://github.com/Gokuencinar/SiriPlus18-Experimental/actions/runs/48892422535), commit `87c065dcdcb9322a4ded00742c2d2d1af173472d`. Ambos binarios son arm64e USR00 y se verificaron sus páginas firmadas, archivos y hashes. Se instaló en el 11 Pro, se observaron los hooks cargados y se retiró la traza temporal. El repositorio volvió a privado al terminar. La comprobación de voz de esta corrección sigue pendiente.
 
 Implementación nueva a partir de la evaluación del paquete SiriPlus 1.4, que no contenía fuentes. No corresponde a SiriPlus 2.0 de Havoc. El código nuevo no contiene comprobaciones de licencia propias.
 
-## Actualización 0.1.5 instalada
+## Actualización anterior 0.1.5
 
-El DEB 0.1.5 está instalado en el iPhone 11 Pro. Se observaron ambos grupos de hooks cargados y la reconexión del agente después del respring. El usuario confirmó texto legible dentro de Siri y lectura en voz alta. Las fuentes de `Port/` ya incluyen la corrección 0.1.6 en preparación descrita arriba.
+El DEB 0.1.5 se instaló y comprobó en el iPhone 11 Pro, y se conserva como respaldo de 0.1.6. Se observaron ambos grupos de hooks cargados y la reconexión del agente después del respring. El usuario confirmó texto legible dentro de Siri y lectura en voz alta. Las fuentes de `Port/` corresponden a 0.1.6.
 
 - La captura solicitada confirmó que los caracteres problemáticos eran marcas internas de citas de ChatGPT (`cite`, `turn…` y delimitadores Unicode privados). El nuevo formateador elimina esas marcas, conserva el nombre visible de entidades y preserva acentos, emojis y otros idiomas. Doce casos pasaron con Foundation real en el iPhone XS, SDK 17.0, arm64. El usuario confirmó que la respuesta ya se ve bien en Siri.
 - El panel añade **Cambiar cuenta en ChatGPT**: abre la app oficial, explica cómo cambiar o añadir la cuenta y cancela las solicitudes pendientes de SiriPlus. La integración usa la cuenta activa de la app; no contiene credenciales de un usuario concreto. No es un inicio de sesión independiente dentro de SiriPlus. El panel se compiló como parte de un auxiliar arm64 aislado; su nueva interfaz aún no se ha probado en Ajustes.
@@ -35,9 +37,10 @@ El modo Cuenta ChatGPT queda activado. La prueba local y la prueba de Atajos que
 
 - La dylib y las preferencias 0.1.4 son arm64e USR00 y se compilaron con TheosLocal preview43 / SDK real 16.4 en el 11 Pro. Ese trabajo ya estaba en marcha cuando el usuario pidió cambiar el host al XS.
 - La actualización 0.1.5 se compiló en GitHub Actions con Apple Xcode / SDK 18.5; ambos binarios son arm64e USR00. La comprobación del formateador y la compilación aislada del panel se hicieron antes con TheosLocal en el XS.
+- La corrección 0.1.6 se compiló en el runner `macos-26`, SDK 26.5. Las herramientas de empaquetado usan paquetes precompilados y la descarga de Theos queda fijada al mismo commit, con límites de tiempo separados.
 - El auxiliar WorkflowProbe 0.1.6 se compiló después en el **iPhone XS**, iOS 16.3.1 / Dopamine Rootless, usando TheosLocal preview43, SDK 17.0, esquema de paquete RootHide y código arm64. Se verificó y ejecutó en el 11 Pro; no se instaló en el XS.
 - El XS pasa el preflight general con SDK 17, pero no dispone de validación arm64e utilizable. No se forzó ese modo ni se convirtió la dylib de SpringBoard a arm64.
-- GitHub Actions compiló auxiliares anteriores y el tweak 0.1.5 en el [repositorio actualmente privado](https://github.com/Gokuencinar/SiriPlus18-Experimental). No se subieron SDK Apple, registros privados, credenciales ni binarios del tweak original.
+- GitHub Actions compiló auxiliares anteriores y los tweaks 0.1.5 y 0.1.6 en el [repositorio actualmente privado](https://github.com/Gokuencinar/SiriPlus18-Experimental). No se subieron SDK Apple, registros privados, credenciales ni binarios del tweak original.
 
 Se inspeccionaron los cinco archivos del paquete, ausencia de scripts de mantenimiento, arquitectura, hashes de páginas del CodeDirectory y simulación de instalación. Se observaron ambos grupos de hooks cargados y la reconexión del agente después del respring.
 
@@ -60,7 +63,7 @@ La comprobación interna es de un solo uso, usa una pregunta fija y no se ejecut
 
 `Port/` contiene el tweak y el panel de preferencias. `WorkflowProbe/` contiene el auxiliar de diagnóstico. `RuntimeProbe/` y `RuntimeTrace/` conservan la investigación inicial; no hacen falta para usar la versión instalada. `CI/` conserva el flujo manual de compilación del tweak y del auxiliar. `evidence/` contiene evidencia técnica sin datos privados del transporte.
 
-El ZIP 0.1.5 de entrega incluye el DEB 0.1.5 y el DEB 0.1.4 como respaldo. No instalar paquetes de diagnóstico como si fueran actualizaciones del tweak. `SHA256SUMS.json` identifica los archivos incluidos en el ZIP.
+El ZIP 0.1.6 de entrega incluye el DEB 0.1.6 y el DEB 0.1.5 como respaldo. No instalar paquetes de diagnóstico como si fueran actualizaciones del tweak. `SHA256SUMS.json` identifica los archivos incluidos en el ZIP.
 
 ## Recuperación
 
