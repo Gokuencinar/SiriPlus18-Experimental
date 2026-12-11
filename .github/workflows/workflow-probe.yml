@@ -15,23 +15,33 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-26
     timeout-minutes: 12
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      GIT_TERMINAL_PROMPT: '0'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Prepare RootHide Theos
+      - name: Install packaging tools
+        timeout-minutes: 3
+        run: |
+          if ! command -v dpkg-deb >/dev/null || ! command -v ldid >/dev/null; then
+            brew install --force-bottle dpkg ldid
+          fi
+      - name: Fetch pinned RootHide Theos
+        timeout-minutes: 4
         env:
           THEOS_COMMIT: 958fea4f779943505b15b93c88bb4db8d97b346d
         run: |
-          brew install dpkg ldid
-          git clone --no-checkout https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
-          git -C "$RUNNER_TEMP/theos" checkout --detach "$THEOS_COMMIT"
-          git -C "$RUNNER_TEMP/theos" submodule update --init --recursive
+          git init "$RUNNER_TEMP/theos"
+          git -C "$RUNNER_TEMP/theos" remote add origin https://github.com/roothide/theos.git
+          git -C "$RUNNER_TEMP/theos" -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=45 fetch --depth=1 origin "$THEOS_COMMIT"
+          git -C "$RUNNER_TEMP/theos" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/theos" rev-parse HEAD)" = "$THEOS_COMMIT"
+          git -C "$RUNNER_TEMP/theos" -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=45 submodule update --init --recursive --depth=1 --jobs=4
           echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
       - name: Build reviewed target
         env:
