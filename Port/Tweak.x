@@ -25,6 +25,13 @@ static dispatch_queue_t logQueue;
 static atomic_uint imageWorkPending;
 static atomic_bool hooksReady;
 static BOOL connectionInstalled,controllerInstalled;
+static BOOL interruptionInstalled,interruptionUnavailable;
+static BOOL responseSpeaking;
+static BOOL continuousModeReported;
+static BOOL DirectInterruption(void) {
+    return interruptionInstalled && [settings[@"enabled"] boolValue] && [settings[@"directInterruption"] boolValue] &&
+        ![settings[@"localTest"] boolValue] && [settings[@"provider"] isEqualToString:@"chatgpt-account"];
+}
 
 static void Event(NSString *event) {
     dispatch_async(logQueue, ^{
@@ -94,10 +101,20 @@ static void Cancel(void) {
     requestActive = NO; generation++;
     [client cancel];
     Flush(NO);
-    responseText = nil; requestConnection = nil; responsePresented = NO;
+    responseText = nil; requestConnection = nil; responsePresented = NO;responseSpeaking=NO;
+}
+static void Supersede(void) {
+    requestActive=NO;generation++;[client cancel];
+    NSArray *deliveries=[pending copy];[pending removeAllObjects];
+    // Retire the old native command once without replaying its spoken answer
+    // over the new question. No callback is retained for reuse by a later turn.
+    for(BOOL (^deliver)(NSString *) in deliveries)deliver(@"");
+    responseText=nil;requestConnection=nil;responsePresented=NO;responseSpeaking=NO;
+    Event(@"previous-turn-superseded");
 }
 static void Begin(id connection,NSString *prompt) {
-    Cancel();
+    continuousModeReported=NO;
+    if(requestActive && DirectInterruption())Supersede();else Cancel();
     if (![settings[@"enabled"] boolValue] || !siriController || !prompt.length) return;
     BOOL account=[settings[@"provider"] isEqualToString:@"chatgpt-account"];
     if (![settings[@"localTest"] boolValue] && !account && (![settings[@"apiKey"] length] || ![settings[@"model"] length])) {
@@ -165,9 +182,62 @@ static void Begin(id connection,NSString *prompt) {
 %end
 %end
 
+%group SP18Interruption
+%hook AFConnection
+- (void)_tellSpeechDelegateRecordingDidDetectStartpoint {
+    if(NSThread.isMainThread && DirectInterruption() && siriController && requestActive && requestConnection==self) {
+        Event(@"user-speech-startpoint");
+        if(responsePresented || responseSpeaking) {
+            @try {
+                ((void(*)(id,SEL,BOOL))objc_msgSend)(self,sel_registerName("stopAllAudioPlaybackRequests:"),YES);
+                Event(@"response-playback-interrupted");
+            } @catch(__unused NSException *exception) { Event(@"response-playback-interruption-failed"); }
+        }
+        Supersede();
+    }
+    %orig;
+}
+%end
+%hook AFUISiriSession
+- (BOOL)_isContinuousConversationAvailable {
+    BOOL native=%orig;
+    if(NSThread.isMainThread && DirectInterruption()) {
+        if(!continuousModeReported) {
+            continuousModeReported=YES;
+            Event(native?@"continuous-conversation-native":@"continuous-conversation-enabled");
+        }
+        return YES;
+    }
+    return native;
+}
+- (void)notifyStateManagerSpeakingBegan {
+    if(NSThread.isMainThread && DirectInterruption() && siriController && requestActive && Get(self,"_connection")==requestConnection && responseText.length) {
+        responseSpeaking=YES;Event(@"response-speaking-began");
+    }
+    %orig;
+}
+- (void)notifyStateManagerSpeakingEnded {
+    if(NSThread.isMainThread && siriController && Get(self,"_connection")==requestConnection) {
+        responseSpeaking=NO;Event(@"response-speaking-ended");
+    }
+    %orig;
+}
+- (void)_startSpeechRequestWithSpeechRequestOptions:(id)options isInitialBringUp:(BOOL)initial completion:(id)completion {
+    if(NSThread.isMainThread && DirectInterruption()) {
+        if(MethodMatches("AFSpeechRequestOptions","bargeInOptions","Q16@0:8") && [options isKindOfClass:objc_getClass("AFSpeechRequestOptions")]) {
+            unsigned long long value=((unsigned long long(*)(id,SEL))objc_msgSend)(options,sel_registerName("bargeInOptions"));
+            if(value<256)Event([NSString stringWithFormat:@"native-speech-barge-in-%llu",value]);
+        }
+        Event(initial?@"native-initial-listening-request":@"native-followup-listening-request");
+    }
+    %orig;
+}
+%end
+%end
+
 %group SP18Controller
 %hook AFUISiriViewController
-- (void)viewDidAppear:(BOOL)animated { %orig; siriController = self; Event(@"siri-appeared"); }
+- (void)viewDidAppear:(BOOL)animated { %orig; siriController = self;continuousModeReported=NO; Event(@"siri-appeared"); }
 - (void)viewWillDisappear:(BOOL)animated {
     if (siriController==self) {
         Event(@"session-closed");
@@ -193,7 +263,18 @@ static void Install(void) {
         MethodMatches("AFUISiriViewController","viewWillDisappear:","v20@0:8B16")) {
         %init(SP18Controller); controllerInstalled = YES; Event(@"controller-hooks-installed");
     }
-    if (connectionInstalled && controllerInstalled) atomic_store_explicit(&hooksReady,true,memory_order_release);
+    if(!interruptionInstalled && !interruptionUnavailable && objc_getClass("AFUISiriSession") && objc_getClass("AFConnection")) {
+        BOOL valid=MethodMatches("AFUISiriSession","_isContinuousConversationAvailable","B16@0:8") &&
+            MethodMatches("AFUISiriSession","notifyStateManagerSpeakingBegan","v16@0:8") &&
+            MethodMatches("AFUISiriSession","notifyStateManagerSpeakingEnded","v16@0:8") &&
+            MethodMatches("AFUISiriSession","_startSpeechRequestWithSpeechRequestOptions:isInitialBringUp:completion:","v36@0:8@16B24@?28") &&
+            MethodMatches("AFUISiriSession","_connection","@16@0:8") &&
+            MethodMatches("AFConnection","_tellSpeechDelegateRecordingDidDetectStartpoint","v16@0:8") &&
+            MethodMatches("AFConnection","stopAllAudioPlaybackRequests:","v20@0:8B16");
+        if(valid){ %init(SP18Interruption);interruptionInstalled=YES;Event(@"interruption-hooks-installed"); }
+        else {interruptionUnavailable=YES;Event(@"interruption-hooks-unavailable");}
+    }
+    if (connectionInstalled && controllerInstalled && (interruptionInstalled || interruptionUnavailable)) atomic_store_explicit(&hooksReady,true,memory_order_release);
 }
 static void ImageAdded(__unused const struct mach_header *header,__unused intptr_t slide) {
     if (atomic_load_explicit(&hooksReady,memory_order_acquire) || atomic_exchange_explicit(&imageWorkPending,1,memory_order_relaxed)) return;

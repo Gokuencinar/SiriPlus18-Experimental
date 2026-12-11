@@ -1,5 +1,11 @@
 # SiriPlus 18 — reimplementación experimental 0.1.7
 
+## Candidato 0.1.8: interrupción por voz
+
+El usuario confirmó que 0.1.7 sigue leyendo cuando habla sin decir «Siri» ni tocar la pantalla. Las consultas adicionales no llegan al reconocimiento. El menú nativo de accesibilidad del dispositivo no muestra la opción de exigir «Siri» para interrumpir. Las preferencias internas observadas ya permiten barge-in y no desactivan la escucha tras hablar; no se modificaron.
+
+Las fuentes 0.1.8 añaden **Interrumpir hablando**, una opción experimental de SiriPlus que solicita la disponibilidad de la conversación continua nativa. Al recibir un inicio de voz del usuario durante una respuesta propia, detiene la reproducción de esa conexión de Siri y retira el turno anterior. Conserva los callbacks originales, sin reutilizarlos para la pregunta siguiente. No implementa un grabador de audio propio. Las firmas privadas se contrastaron con el runtime de iOS 18.7.1. La eficacia de la escucha simultánea requiere una prueba física; todavía no está confirmada.
+
 ## Corrección 0.1.7 instalada; prueba de interrupción pendiente
 
 El usuario confirmó que 0.1.6 entrega la primera respuesta sin el aviso previo, pero notificó un fallo al preguntar de nuevo sin cerrar Siri. La versión 0.1.7 amplía el plazo nativo antes de que expire, utilizando `_extendRequestTimeoutForReason:durationInSeconds:`. Su firma completa `v32@0:8@16d24` se comprobó en el runtime del 11 Pro mediante un auxiliar arm64 compilado en el XS. El watchdog sigue su recorrido original. Se mantienen los límites de 18 segundos del cliente y 20 segundos de SiriPlus.
