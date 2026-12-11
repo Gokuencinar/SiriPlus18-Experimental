@@ -65,6 +65,7 @@ int main(int argc, const char *argv[]) {
         "_willFailRequestWithError:", "failRequestWithError:", "_connectionFailedWithError:",
         "_tellSpeechDelegateRecognitionDidFail:", "_tellSpeechDelegateRecordingDidFail:",
         "_extendExistingRequestTimeoutForReason:", "_pauseRequestTimeoutForReason:", "_resumeRequestTimeoutForReason:",
+        "_extendRequestTimeoutForReason:durationInSeconds:",
         "startRequestWithText:", "speechDelegate", "delegate", 0};
     const char *controller[] = {"viewDidAppear:", "viewWillDisappear:",
         "_handleCommand:reply:", "preSynthTTSWithText:", "pushResponseWithText:",

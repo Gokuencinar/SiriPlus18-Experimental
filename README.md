@@ -1,5 +1,9 @@
 # SiriPlus 18 — reimplementación experimental 0.1.6
 
+## Corrección 0.1.7 en preparación
+
+El usuario confirmó que 0.1.6 entrega la primera respuesta sin el aviso previo, pero notificó un fallo al preguntar de nuevo sin cerrar Siri. Las fuentes 0.1.7 amplían el plazo nativo antes de que expire, utilizando `_extendRequestTimeoutForReason:durationInSeconds:`. Su firma completa `v32@0:8@16d24` se comprobó en el runtime del 11 Pro mediante un auxiliar arm64 compilado en el XS. El watchdog vuelve a seguir su recorrido original. Se mantienen los límites de 18 segundos del cliente y 20 segundos de SiriPlus. La compilación e instalación de 0.1.7 siguen pendientes.
+
 ## Corrección 0.1.6 instalada; comprobación de voz pendiente
 
 El usuario confirmó la limpieza de citas y la respuesta hablada en 0.1.5, pero oyó un aviso nativo de error antes de la respuesta de ChatGPT. Una traza nueva de tipos de eventos confirmó que `_invokeRequestTimeoutForReason:` se ejecuta 12 segundos después del reconocimiento, antes de llegar el texto de ChatGPT. La versión 0.1.6 aplaza ese watchdog solo para la conexión y consulta que SiriPlus está atendiendo. Al entregar la respuesta se descarta el aviso; si falla el proveedor o vence el límite de SiriPlus, se libera el timeout original una vez. Al cerrar Siri o empezar otra consulta se descarta el timeout del turno anterior. Se conservan los límites de 18 segundos del cliente y 20 segundos de retención.
