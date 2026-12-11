@@ -198,7 +198,7 @@ static void RunRequestedDiagnostic(void) {
     }];
 }
 static void Reload(__unused CFNotificationCenterRef center,__unused void *observer,__unused CFStringRef name,__unused const void *object,__unused CFDictionaryRef userInfo) {
-    dispatch_async(dispatch_get_main_queue(),^{ Cancel(); [client reset]; settings = SP18ReadSettings(); Event(@"settings-reloaded"); RunRequestedDiagnostic(); });
+    dispatch_async(dispatch_get_main_queue(),^{ Cancel(); [client reset]; [diagnosticClient reset]; settings = SP18ReadSettings(); Event(@"settings-reloaded"); RunRequestedDiagnostic(); });
 }
 %ctor {
     @autoreleasepool {
