@@ -27,11 +27,17 @@
 @end
 @interface WFWorkflowRunnerClient : NSObject
 @property(nonatomic,weak) id delegate;
+@property(nonatomic,strong) id runRequest;
 - (void)start;
 - (void)stop;
 @end
 @interface WFShortcutsAppRunnerClient : WFWorkflowRunnerClient
-- (instancetype)initWithWorkflow:(id)workflow state:(id)state runSource:(NSString *)source input:(id)input remoteDialogPresenterEndpoint:(id)endpoint requestOutput:(BOOL)requestOutput;
+- (instancetype)initWithWorkflowData:(NSData *)data runSource:(NSNumber *)source;
+@end
+@interface WFWorkflowRunRequest : NSObject
+- (instancetype)initWithInput:(id)input presentationMode:(unsigned long long)mode;
+@property(nonatomic) unsigned long long outputBehavior;
+@property(nonatomic) BOOL donateInteraction;
 @end
 @interface SP18WorkflowObserver : NSObject
 @property(atomic) BOOL finished;
@@ -109,8 +115,12 @@ static int Test(BOOL chatGPT,BOOL runner) {
         printf("WORKFLOW_CREATED\t%s\tactions=%lu\n",workflow?"YES":"NO",[actions isKindOfClass:NSArray.class]?(unsigned long)[actions count]:0);
         if (!workflow || ![actions isKindOfClass:NSArray.class] || [actions count]!=1) return 70;
         if (runner) {
-            if (!Check("WFShortcutsAppRunnerClient","initWithWorkflow:state:runSource:input:remoteDialogPresenterEndpoint:requestOutput:","@60@0:8@16@24@32@40@48B56",NO) ||
+            if (!Check("WFShortcutsAppRunnerClient","initWithWorkflowData:runSource:","@32@0:8@16@24",NO) ||
                 !Check("WFWorkflowRunnerClient","setDelegate:","v24@0:8@16",NO) ||
+                !Check("WFWorkflowRunnerClient","setRunRequest:","v24@0:8@16",NO) ||
+                !Check("WFWorkflowRunRequest","initWithInput:presentationMode:","@32@0:8@16Q24",NO) ||
+                !Check("WFWorkflowRunRequest","setOutputBehavior:","v24@0:8Q16",NO) ||
+                !Check("WFWorkflowRunRequest","setDonateInteraction:","v20@0:8B16",NO) ||
                 !Check("WFWorkflowRunnerClient","start","v16@0:8",NO) || !Check("WFWorkflowRunnerClient","stop","v16@0:8",NO)) return 78;
             Protocol *runnerProtocol=objc_getProtocol("WFWorkflowRunnerClientDelegate");
             for (NSString *name in @[@"workflowRunnerClient:didFinishRunningWorkflowWithOutput:error:cancelled:",@"workflowRunnerClient:didFinishRunningWorkflowWithError:cancelled:",@"workflowRunnerClient:didStartRunningWorkflowWithProgress:"]) {
@@ -121,16 +131,38 @@ static int Test(BOOL chatGPT,BOOL runner) {
                 if (!rd.types || strcmp(rd.types,ownType)!=0) return 78;
             }
             puts("RUNNER_CREATING");
-            id record=Get(workflow,"record");
-            if (!record) { puts("RUNNER_RECORD_MISSING");return 70; }
-            printf("RUNNER_RECORD\t%s\n",class_getName(object_getClass(record)));
-            WFWorkflowRunnerClient *executor=[[(Class)NSClassFromString(@"WFShortcutsAppRunnerClient") alloc] initWithWorkflow:record state:nil runSource:@"SiriPlus18" input:[(id)NSClassFromString(@"WFContentCollection") collectionWithItems:@[]] remoteDialogPresenterEndpoint:nil requestOutput:YES];
+            NSMutableDictionary *serializedParameters=[parameters mutableCopy];
+            serializedParameters[@"UUID"]=NSUUID.UUID.UUIDString;
+            if (chatGPT) {
+                serializedParameters[@"AppIntentDescriptor"]=@{@"AppIntentIdentifier":@"AskIntent",@"BundleIdentifier":@"com.openai.chat",@"TeamIdentifier":@"2DC432GLL2",@"Name":@"ChatGPT"};
+                serializedParameters[@"ShowWhenRun"]=@NO;
+            }
+            NSDictionary *document=@{@"WFWorkflowClientVersion":@"3612",@"WFWorkflowMinimumClientVersion":@900,
+                @"WFWorkflowMinimumClientVersionString":@"900",@"WFWorkflowName":@"SiriPlus18 fixture",
+                @"WFWorkflowInputContentItemClasses":@[],@"WFWorkflowTypes":@[],
+                @"WFWorkflowActions":@[@{@"WFWorkflowActionIdentifier":identifier,@"WFWorkflowActionParameters":serializedParameters}]};
+            NSData *data=[NSPropertyListSerialization dataWithPropertyList:document format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL];
+            if (!data) return 70;
+            WFWorkflowRunnerClient *executor=[[(Class)NSClassFromString(@"WFShortcutsAppRunnerClient") alloc] initWithWorkflowData:data runSource:@0];
             if (!executor) return 70;
+            WFWorkflowRunRequest *request=[[(Class)NSClassFromString(@"WFWorkflowRunRequest") alloc] initWithInput:nil presentationMode:0];
+            if (!request) return 70;
+            // Return the last action output; no interactive result presentation.
+            request.outputBehavior=2;request.donateInteraction=NO;executor.runRequest=request;
             SP18WorkflowObserver *observer=[SP18WorkflowObserver new];executor.delegate=observer;
             __weak SP18WorkflowObserver *weakObserver=observer;
             observer.completion=^{
                 SP18WorkflowObserver *result=weakObserver;
                 printf("RUNNER_FINISHED\terrorDomain=%s\terrorCode=%ld\tcancelled=%d\n",result.error.domain.UTF8String?result.error.domain.UTF8String:"none",(long)result.error.code,result.cancelled);
+                if (!chatGPT && result.error) {
+                    NSString *detail=result.error.localizedDescription;
+                    printf("FIXTURE_ERROR_DETAIL\t%s\n",[detail substringToIndex:MIN(detail.length,512)].UTF8String);
+                    NSError *underlying=result.error.userInfo[NSUnderlyingErrorKey];
+                    for (int n=0;n<3 && [underlying isKindOfClass:NSError.class];n++) {
+                        printf("FIXTURE_UNDERLYING\t%s\t%ld\n",underlying.domain.UTF8String,(long)underlying.code);
+                        underlying=underlying.userInfo[NSUnderlyingErrorKey];
+                    }
+                }
                 if (!result || result.error || result.cancelled) exit(65);
                 id items=Get(result.output,"items");NSMutableArray *strings=[NSMutableArray array];
                 if ([items isKindOfClass:NSArray.class]) for (id item in items) {

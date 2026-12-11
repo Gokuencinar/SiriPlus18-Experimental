@@ -1,0 +1,10 @@
+Package: com.gokuencinar.siriplus18.trace
+Name: SiriPlus18 Compatibility Trace
+Version: 0.1.0
+Architecture: iphoneos-arm64e
+Description: Bounded metadata-only Siri trace for iOS 18.7.1; preserves original behavior
+Maintainer: GokuEn
+Author: GokuEn
+Section: Development
+Depends: firmware (>= 18.0), mobilesubstrate
+Pre-Depends: rootless-compat

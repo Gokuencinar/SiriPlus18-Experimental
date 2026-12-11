@@ -1,7 +1,5 @@
 name: Workflow probe
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,7 +31,7 @@ jobs:
         run: |
           xcrun --sdk iphoneos --show-sdk-version
           make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide ARCHS=arm64 -j2
-          probe_package=packages/com.gokuencinar.siriplus18.workflowprobe_0.1.4_iphoneos-arm64e.deb
+          probe_package=packages/com.gokuencinar.siriplus18.workflowprobe_0.1.6_iphoneos-arm64e.deb
           dpkg-deb --raw-extract "$probe_package" "$RUNNER_TEMP/probe-package"
           dpkg-deb --root-owner-group -Zgzip --build "$RUNNER_TEMP/probe-package" "$probe_package"
           shasum -a 256 packages/*.deb > packages/SHA256SUMS
