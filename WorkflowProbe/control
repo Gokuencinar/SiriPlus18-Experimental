@@ -1,0 +1,9 @@
+Package: com.gokuencinar.siriplus18.workflowprobe
+Name: SiriPlus18 Workflow Probe
+Version: 0.1.4
+Architecture: iphoneos-arm64e
+Description: Bounded WorkflowKit probes and SiriPlus18 preference configuration
+Maintainer: GokuEn
+Section: Development
+Depends: firmware (>= 18.0)
+Pre-Depends: rootless-compat

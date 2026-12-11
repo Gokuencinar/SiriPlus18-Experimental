@@ -1,0 +1,39 @@
+name: Workflow probe
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: workflow-probe
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Prepare RootHide Theos
+        env:
+          THEOS_COMMIT: 958fea4f779943505b15b93c88bb4db8d97b346d
+        run: |
+          brew install dpkg ldid
+          git clone --no-checkout https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
+          git -C "$RUNNER_TEMP/theos" checkout --detach "$THEOS_COMMIT"
+          git -C "$RUNNER_TEMP/theos" submodule update --init --recursive
+          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
+      - name: Build isolated helper
+        working-directory: WorkflowProbe
+        run: |
+          xcrun --sdk iphoneos --show-sdk-version
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide ARCHS=arm64 -j2
+          shasum -a 256 packages/*.deb > packages/SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: WorkflowProbe-roothide
+          path: WorkflowProbe/packages/
+          retention-days: 7
+          if-no-files-found: error
