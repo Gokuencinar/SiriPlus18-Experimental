@@ -21,6 +21,7 @@ static BOOL responsePresented;
 static NSString *responseText;
 static NSUInteger generation;
 static NSMutableArray<BOOL (^)(NSString *)> *pending;
+static void (^deferredNativeTimeout)(void);
 static dispatch_queue_t logQueue;
 static atomic_uint imageWorkPending;
 static atomic_bool hooksReady;
@@ -89,14 +90,21 @@ static void Flush(BOOL replace) {
         BOOL changed=deliver(text);
         if (replace && changed) responsePresented = YES;
     }
+    if (responsePresented) deferredNativeTimeout=nil;
 }
 static void Cancel(void) {
     requestActive = NO; generation++;
     [client cancel];
     Flush(NO);
     responseText = nil; requestConnection = nil; responsePresented = NO;
+    // On provider failure/deadline/settings cancellation, restore the original
+    // watchdog once, after releasing any held native responses.
+    void (^timeout)(void)=deferredNativeTimeout;deferredNativeTimeout=nil;
+    if (timeout) { Event(@"native-timeout-released");timeout(); }
 }
 static void Begin(id connection,NSString *prompt) {
+    // A new recognition supersedes the old turn; its watchdog is obsolete.
+    deferredNativeTimeout=nil;
     Cancel();
     if (![settings[@"enabled"] boolValue] || !siriController || !prompt.length) return;
     BOOL account=[settings[@"provider"] isEqualToString:@"chatgpt-account"];
@@ -143,12 +151,23 @@ static void Begin(id connection,NSString *prompt) {
         return changed;
     };
     if (responseText) {
-        if (deliver(responsePresented ? @"" : responseText)) responsePresented = YES;
+        if (deliver(responsePresented ? @"" : responseText)) { responsePresented = YES;deferredNativeTimeout=nil; }
         else Cancel();
     } else if (pending.count < 4) {
         [pending addObject:[deliver copy]]; Event(@"native-response-held");
     } else {
         Event(@"command-limit-native-fallback"); Cancel(); deliver(nil);
+    }
+}
+- (void)_invokeRequestTimeoutForReason:(id)reason {
+    if (!NSThread.isMainThread || !requestActive || requestConnection!=self || !siriController) { %orig;return; }
+    if (responsePresented) { Event(@"native-timeout-after-replacement-ignored");return; }
+    // Verified on iOS18.7.1: this native watchdog fires after 12 seconds and
+    // announces an error independently of the held SAUIAddViews commands.
+    // The existing provider (18s) and SiriPlus (20s) deadlines stay in force.
+    if (!deferredNativeTimeout) {
+        deferredNativeTimeout=[^{ %orig(reason); } copy];
+        Event(@"native-timeout-deferred");
     }
 }
 %end
@@ -158,7 +177,11 @@ static void Begin(id connection,NSString *prompt) {
 %hook AFUISiriViewController
 - (void)viewDidAppear:(BOOL)animated { %orig; siriController = self; Event(@"siri-appeared"); }
 - (void)viewWillDisappear:(BOOL)animated {
-    if (siriController==self) { Event(@"session-closed"); Cancel(); siriController = nil; }
+    if (siriController==self) {
+        Event(@"session-closed");
+        // Dismissing Siri ends the native session; do not announce an old timeout.
+        deferredNativeTimeout=nil;Cancel();siriController = nil;
+    }
     %orig;
 }
 %end
@@ -168,6 +191,7 @@ static void Install(void) {
     if (!connectionInstalled && objc_getClass("AFConnection") && objc_getClass("SAUIAddViews")) {
         BOOL valid = MethodMatches("AFConnection","_tellSpeechDelegateSpeechRecognized:","v24@0:8@16") &&
             MethodMatches("AFConnection","_handleCommand:reply:","v32@0:8@16@?24") &&
+            MethodMatches("AFConnection","_invokeRequestTimeoutForReason:","v24@0:8@16") &&
             MethodMatches("SAUIAddViews","setViews:","v24@0:8@16") &&
             MethodMatches("SAUIAssistantUtteranceView","setText:","v24@0:8@16") &&
             MethodMatches("SAUIAssistantUtteranceView","setSpeakableText:","v24@0:8@16");
