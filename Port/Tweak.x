@@ -9,6 +9,7 @@
 #include <string.h>
 #import "SP18Client.h"
 #import "SP18Settings.h"
+#import "SP18ResponseText.h"
 
 static SP18Client *client;
 static SP18Client *diagnosticClient;
@@ -108,7 +109,9 @@ static void Begin(id connection,NSString *prompt) {
     [client request:prompt settings:settings completion:^(NSString *answer,NSError *error) {
         if (current!=generation || !requestActive || !siriController) return;
         if (error || !answer.length) { Event(@"provider-error-native-fallback"); Cancel(); return; }
-        responseText = answer; Event(@"answer-ready"); Flush(YES);
+        responseText = SP18ReadableResponse(answer);
+        if (!responseText.length) { Event(@"response-empty-after-formatting");Cancel();return; }
+        Event(@"answer-ready"); Flush(YES);
     }];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(account?20:8)*NSEC_PER_SEC),dispatch_get_main_queue(),^{
         if (current==generation && requestActive && !responsePresented) {

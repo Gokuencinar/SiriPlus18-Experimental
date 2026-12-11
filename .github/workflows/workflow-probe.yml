@@ -1,6 +1,13 @@
-name: Workflow probe
+name: SiriPlus build
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Reviewed source target
+        required: true
+        default: Port
+        type: choice
+        options: [Port, WorkflowProbe]
 permissions:
   contents: read
 concurrency:
@@ -8,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 12
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -26,18 +33,28 @@ jobs:
           git -C "$RUNNER_TEMP/theos" checkout --detach "$THEOS_COMMIT"
           git -C "$RUNNER_TEMP/theos" submodule update --init --recursive
           echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
-      - name: Build isolated helper
-        working-directory: WorkflowProbe
+      - name: Build reviewed target
+        env:
+          BUILD_TARGET: ${{ inputs.target }}
         run: |
+          case "$BUILD_TARGET" in
+            Port) build_arch=arm64e ;;
+            WorkflowProbe) build_arch=arm64 ;;
+            *) exit 64 ;;
+          esac
+          cd "$BUILD_TARGET"
+          xcrun clang --version
           xcrun --sdk iphoneos --show-sdk-version
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide ARCHS=arm64 -j2
-          probe_package=packages/com.gokuencinar.siriplus18.workflowprobe_0.1.6_iphoneos-arm64e.deb
-          dpkg-deb --raw-extract "$probe_package" "$RUNNER_TEMP/probe-package"
-          dpkg-deb --root-owner-group -Zgzip --build "$RUNNER_TEMP/probe-package" "$probe_package"
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide ARCHS="$build_arch" -j2
+          for build_package in packages/*.deb; do
+            dpkg-deb --raw-extract "$build_package" "$RUNNER_TEMP/build-package"
+            dpkg-deb --root-owner-group -Zgzip --build "$RUNNER_TEMP/build-package" "$build_package"
+            rm -r "$RUNNER_TEMP/build-package"
+          done
           shasum -a 256 packages/*.deb > packages/SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: WorkflowProbe-roothide
-          path: WorkflowProbe/packages/
+          name: ${{ inputs.target }}-roothide
+          path: ${{ inputs.target }}/packages/
           retention-days: 7
           if-no-files-found: error

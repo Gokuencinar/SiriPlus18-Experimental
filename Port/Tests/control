@@ -1,0 +1,7 @@
+Package: com.gokuencinar.siriplus18.responsetests
+Name: SiriPlus18 Response Tests
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: Isolated Unicode response formatter fixtures
+Maintainer: GokuEn
+Section: Development

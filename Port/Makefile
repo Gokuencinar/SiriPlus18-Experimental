@@ -4,7 +4,7 @@ THEOS_PACKAGE_SCHEME = roothide
 
 include $(THEOS)/makefiles/common.mk
 TWEAK_NAME = SiriPlus18
-SiriPlus18_FILES = Tweak.x SP18Settings.m SP18Client.m SP18AccountClient.m
+SiriPlus18_FILES = Tweak.x SP18Settings.m SP18Client.m SP18AccountClient.m SP18ResponseText.m
 SiriPlus18_CFLAGS = -fobjc-arc -Wall -Wextra
 SiriPlus18_FRAMEWORKS = Foundation UIKit
 include $(THEOS_MAKE_PATH)/tweak.mk
