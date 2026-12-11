@@ -121,7 +121,10 @@ static int Test(BOOL chatGPT,BOOL runner) {
                 if (!rd.types || strcmp(rd.types,ownType)!=0) return 78;
             }
             puts("RUNNER_CREATING");
-            WFWorkflowRunnerClient *executor=[[(Class)NSClassFromString(@"WFShortcutsAppRunnerClient") alloc] initWithWorkflow:workflow state:nil runSource:@"SiriPlus18" input:[(id)NSClassFromString(@"WFContentCollection") collectionWithItems:@[]] remoteDialogPresenterEndpoint:nil requestOutput:YES];
+            id record=Get(workflow,"record");
+            if (!record) { puts("RUNNER_RECORD_MISSING");return 70; }
+            printf("RUNNER_RECORD\t%s\n",class_getName(object_getClass(record)));
+            WFWorkflowRunnerClient *executor=[[(Class)NSClassFromString(@"WFShortcutsAppRunnerClient") alloc] initWithWorkflow:record state:nil runSource:@"SiriPlus18" input:[(id)NSClassFromString(@"WFContentCollection") collectionWithItems:@[]] remoteDialogPresenterEndpoint:nil requestOutput:YES];
             if (!executor) return 70;
             SP18WorkflowObserver *observer=[SP18WorkflowObserver new];executor.delegate=observer;
             __weak SP18WorkflowObserver *weakObserver=observer;
