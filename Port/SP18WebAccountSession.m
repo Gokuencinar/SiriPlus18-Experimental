@@ -166,17 +166,26 @@
 - (void)newTemporaryPage { [self.browser.webView loadRequest:[SP18WebAccountSession temporaryRequest]]; }
 - (void)inspectState {
     if(!self.browser.webView)return;
-    // Inspect only the empty home page, never a saved conversation or a login
-    // form. Report static composer/privacy controls rather than page content.
+    // Report control types and counts only on the home page.
     NSString *script=@"(()=>{const u=new URL(location.href);const r={host:u.hostname,pathKind:u.pathname==='/'?'home':u.pathname.startsWith('/c/')?'conversation':'other'};if(u.origin!=='https://chatgpt.com'||u.pathname!=='/')return r;const main=document.querySelector('main');r.main=!!main;const editor=main?.querySelector('#prompt-textarea,textarea,[contenteditable=true][role=textbox]');r.editor=editor?{tag:editor.tagName,id:editor.id,editable:editor.getAttribute('contenteditable')}:null;r.messages=main?.querySelectorAll('[data-message-author-role]').length??0;r.temporaryHeading=[...(main?.querySelectorAll('h1,h2')??[])].some(e=>/^(temporary chat|chat temporal)$/i.test(e.textContent.trim()));r.controls=[...document.querySelectorAll('button')].filter(e=>{const t=e.getAttribute('data-testid')||'';const a=e.getAttribute('aria-label')||'';return /temporary|temporal|send-button|login-button|signup-button|composer-submit/i.test(t)||/^(temporary chat|chat temporal|turn (on|off) temporary chat|activar chat temporal|desactivar chat temporal)$/i.test(a)}).slice(0,20).map(e=>({testid:e.getAttribute('data-testid'),label:e.getAttribute('aria-label'),pressed:e.getAttribute('aria-pressed'),state:e.getAttribute('data-state'),disabled:e.disabled}));return r})()";
+    NSString *status=[NSString stringWithFormat:
+        @"(()=>{const r=%@;if(!r.main)return r;"
+         "const main=document.querySelector('main');"
+         "const count=s=>Math.min(10,main.querySelectorAll(s).length);"
+         "r.articles=count('article');r.markdown=count('.markdown');"
+         "r.author=count('[data-message-author-role=assistant]');r.user=count('[data-message-author-role=user]');"
+         "r.section=count('section');r.turn=count('[data-testid^=conversation-turn-]');"
+         "r.copy=count('button[aria-label=Copiar],button[aria-label=Copy]');"
+         "r.header=[...document.querySelectorAll('header *,h1,h2')].some(e=>/^(temporary chat|chat temporal)$/i.test(e.innerText?.trim()));"
+         "return r})()",script];
     __weak SP18WebAccountSession *weakSelf=self;
-    [self.browser.webView evaluateJavaScript:script completionHandler:^(id result,NSError *error){
+    [self.browser.webView evaluateJavaScript:status completionHandler:^(id result,NSError *error){
         SP18WebAccountSession *strongSelf=weakSelf;if(!strongSelf)return;
         if(error){[strongSelf record:@{@"event":@"page-inspection-unavailable",@"code":@(error.code)}];return;}
         if([result isKindOfClass:NSDictionary.class]){
             [strongSelf record:@{@"event":@"page-controls",@"controls":result}];
             if([result[@"main"] boolValue] && [result[@"editor"] isKindOfClass:NSDictionary.class])
-                strongSelf.browser.status.text=[result[@"temporaryHeading"] boolValue]?@"Chat temporal visible. Pulsa Cerrar para usar Siri.":@"Pulsa Temporal para iniciar un chat temporal.";
+                strongSelf.browser.status.text=([result[@"temporaryHeading"] boolValue] || [result[@"header"] boolValue])?@"Chat temporal visible. Pulsa Cerrar para usar Siri.":@"Pulsa Temporal para iniciar un chat temporal.";
         }
     }];
 }

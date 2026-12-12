@@ -46,7 +46,7 @@
     self.reply=reply;
     self.question=[question stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     self.phase=@"prepare";
-    self.deadline=NSProcessInfo.processInfo.systemUptime+18;
+    self.deadline=NSProcessInfo.processInfo.systemUptime+29;
     SP18WebAccountSession *account=SP18WebAccountSession.sharedSession;
     if(account.managingAccount) {
         [self finish:@"Cierra la ventana de la cuenta en Ajustes de SiriPlus antes de preguntar."];
@@ -64,7 +64,7 @@
         [self event:@"temporary-loading"];
     } @catch(__unused NSException *exception){[self fail:@"temporary-unavailable"];return;}
     __weak SP18TemporaryTurn *weakSelf=self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,18*NSEC_PER_SEC),dispatch_get_main_queue(),^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,29*NSEC_PER_SEC),dispatch_get_main_queue(),^{
         [weakSelf fail:@"temporary-timeout"];
     });
 }

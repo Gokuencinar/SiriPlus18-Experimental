@@ -128,7 +128,7 @@ static void Begin(id connection,NSString *prompt) {
         // complete its normal request lifecycle when the held reply is delivered.
         @try {
             ((void(*)(id,SEL,id,double))objc_msgSend)(connection,
-                sel_registerName("_extendRequestTimeoutForReason:durationInSeconds:"),@"SiriPlus18 provider wait",20.0);
+                sel_registerName("_extendRequestTimeoutForReason:durationInSeconds:"),@"SiriPlus18 provider wait",32.0);
             Event(@"native-deadline-extended");
         } @catch (__unused NSException *exception) { Event(@"native-deadline-extension-failed");Cancel();return; }
     }
@@ -140,7 +140,7 @@ static void Begin(id connection,NSString *prompt) {
         if (!responseText.length) { Event(@"response-empty-after-formatting");Cancel();return; }
         Event(@"answer-ready"); Flush(YES);
     }];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(account?20:8)*NSEC_PER_SEC),dispatch_get_main_queue(),^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(account?32:8)*NSEC_PER_SEC),dispatch_get_main_queue(),^{
         if (current==generation && requestActive && !responsePresented) {
             Event(@"deadline-native-fallback"); Cancel();
         }

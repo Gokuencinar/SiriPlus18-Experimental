@@ -16,8 +16,8 @@ function page(){
     };
     const document={
         querySelector:s=>s==="main"?main:null,
-        querySelectorAll:s=>s.includes("button")?[{...visible,getAttribute:()=>ui.off?"Desactivar chat temporal":"Activar chat temporal"}]:
-            ui.title?[{...visible,innerText:"Chat temporal"}]:[],
+        querySelectorAll:s=>s.includes("button")?(ui.transition?[]:[{...visible,getAttribute:()=>ui.off?"Desactivar chat temporal":"Activar chat temporal"}]):
+            (s.includes("header")?ui.banner:ui.title)?[{...visible,innerText:"Chat temporal"}]:[],
         execCommand:(_op,_show,text)=>editor.innerText=text
     };
     const context=vm.createContext({document,location:new URL("https://chatgpt.com/?temporary-chat=true"),getComputedStyle:()=>({visibility:"visible"})});
@@ -49,10 +49,13 @@ mobile.run("prepare");mobile.run("fill");mobile.run("submit");assert.equal(mobil
 const p=page();assert.equal(p.run("prepare").step,"ready");assert.equal(p.run("fill").step,"entered");
 assert.equal(p.editor.innerText,p.prompt);assert.equal(p.run("submit").step,"sent");p.run("submit");assert.equal(p.count,1);
 p.title=false;
-const turn={querySelectorAll:()=>p.done?[{dataset:{},getAttribute:()=>"Copiar"}]:[]};
+const turn={querySelector:()=>null,querySelectorAll:()=>p.done?[{dataset:{},getAttribute:()=>"Copiar"}]:[]};
 p.rows=[{getAttribute:()=>"user",innerText:p.prompt},{getAttribute:()=>"assistant",innerText:"4",querySelector:()=>null,closest:()=>turn,contains:()=>!!p.code}];
 assert.equal(p.run("response").step,"waiting");p.done=true;p.off=false;assert.equal(p.run("response").step,"blocked");
 p.off=true;p.rows[0].innerText="Otra pregunta";assert.equal(p.run("response").step,"blocked");
 p.rows[0].innerText=p.prompt;p.code=true;assert.equal(p.run("response").step,"waiting");p.code=false;
+p.transition=true;assert.equal(p.run("response").reason,"temporary-header");
+p.banner=true;p.transition=false;p.off=false;assert.equal(p.run("response").step,"blocked");
+p.transition=true;
 assert.equal(p.run("response").text,"4");assert.equal(p.run("response").step,"blocked");
 console.log("Passed: privacy, empty chat, changed state, one send, exact question and completed reply.");
