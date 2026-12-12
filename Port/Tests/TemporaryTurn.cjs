@@ -46,6 +46,14 @@ const mobile=page();mobile.button.dataset={};mobile.type="submit";
 const form={querySelectorAll:()=>mobile.buttons};
 mobile.editor.closest=()=>form;mobile.button.form=form;
 mobile.run("prepare");mobile.run("fill");mobile.run("submit");assert.equal(mobile.count,1);
+mobile.location.pathname="/c/first";assert.equal(mobile.run("response").step,"waiting");
+mobile.location.pathname="/c/different";assert.equal(mobile.run("response").step,"blocked");
+for(const path of ["/auth","/c/chat/other","/g/assistant","/share/example"]){
+    const b=page();b.run("prepare");b.run("fill");b.run("submit");
+    b.location.pathname=path;assert.equal(b.run("response").step,"blocked");
+}
+const early=page();early.run("prepare");early.run("fill");early.location.pathname="/c/existing";
+assert.equal(early.run("submit").step,"blocked");assert.equal(early.count,0);
 const p=page();assert.equal(p.run("prepare").step,"ready");assert.equal(p.run("fill").step,"entered");
 assert.equal(p.editor.innerText,p.prompt);assert.equal(p.run("submit").step,"sent");p.run("submit");assert.equal(p.count,1);
 p.title=false;
@@ -54,7 +62,7 @@ p.rows=[{getAttribute:()=>"user",innerText:p.prompt},{getAttribute:()=>"assistan
 assert.equal(p.run("response").step,"waiting");p.done=true;p.off=false;assert.equal(p.run("response").step,"blocked");
 p.off=true;p.rows[0].innerText="Otra pregunta";assert.equal(p.run("response").step,"blocked");
 p.rows[0].innerText=p.prompt;p.code=true;assert.equal(p.run("response").step,"waiting");p.code=false;
-p.transition=true;assert.equal(p.run("response").reason,"temporary-header");
+p.location.pathname="/c/temp-123";p.transition=true;assert.equal(p.run("response").reason,"temporary-header");
 p.banner=true;p.transition=false;p.off=false;assert.equal(p.run("response").step,"blocked");
 p.transition=true;
 assert.equal(p.run("response").text,"4");assert.equal(p.run("response").step,"blocked");
