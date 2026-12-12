@@ -90,8 +90,13 @@
             self.browser=[SP18AccountBrowser new];self.browser.owner=self;
             self.browser.webView=[[WKWebView alloc] initWithFrame:CGRectZero configuration:config];
             self.browser.webView.navigationDelegate=self.browser;self.browser.webView.UIDelegate=self.browser;
-            for(UIWindow *window in UIApplication.sharedApplication.windows)if(window.isKeyWindow){self.previousKeyWindow=window;break;}
-            UIWindowScene *scene=self.previousKeyWindow.windowScene;
+            UIWindowScene *scene=nil;
+            for(UIScene *candidate in UIApplication.sharedApplication.connectedScenes) {
+                if(![candidate isKindOfClass:UIWindowScene.class] || candidate.activationState!=UISceneActivationStateForegroundActive)continue;
+                scene=(UIWindowScene *)candidate;
+                for(UIWindow *window in scene.windows)if(window.isKeyWindow){self.previousKeyWindow=window;break;}
+                if(self.previousKeyWindow)break;
+            }
             if(scene)self.window=[[UIWindow alloc] initWithWindowScene:scene];else self.window=[[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
             self.window.frame=UIScreen.mainScreen.bounds;self.window.windowLevel=UIWindowLevelAlert+5000;
             self.window.rootViewController=[[UINavigationController alloc] initWithRootViewController:self.browser];
