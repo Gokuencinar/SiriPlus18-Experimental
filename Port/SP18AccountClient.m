@@ -1,4 +1,5 @@
 #import "SP18AccountClient.h"
+#import "SP18TemporaryTurn.h"
 #import <objc/runtime.h>
 #import <objc/message.h>
 #include <dlfcn.h>
@@ -19,6 +20,7 @@
 @property(nonatomic) BOOL donateInteraction;
 @end
 @interface SP18AccountClient ()
+@property(nonatomic,strong) SP18TemporaryTurn *turn;
 @property(nonatomic,strong) WFWorkflowRunnerClient *executor;
 @property(nonatomic,copy) SP18Completion completion;
 @property(nonatomic) NSUInteger generation;
@@ -69,6 +71,7 @@ static BOOL DelegateMatches(void) {
 - (void)cancel {
     NSAssert(NSThread.isMainThread,@"Main queue required");
     self.generation++;
+    [self.turn cancel];self.turn=nil;
     WFWorkflowRunnerClient *executor=self.executor;
     self.executor=nil;self.completion=nil;
     if (executor) { executor.delegate=nil;[executor stop]; }
@@ -81,11 +84,14 @@ static BOOL DelegateMatches(void) {
 - (void)request:(NSString *)prompt fixture:(BOOL)fixture completion:(SP18Completion)completion {
     NSAssert(NSThread.isMainThread,@"Main queue required");
     [self cancel];self.completion=completion;
-    // Fail closed during the isolated web-session setup. The legacy AskIntent
-    // cannot guarantee Temporary Chat and must not receive any user prompt.
     if(!fixture) {
-        [self event:@"temporary-setup-required"];
-        [self finish:@"La conexión de chats temporales de SiriPlus está en preparación. Abre Ajustes, SiriPlus 18, Conectar cuenta web. Esta consulta no se ha enviado a ChatGPT." code:0];
+        self.turn=[SP18TemporaryTurn new];self.turn.eventHandler=self.eventHandler;
+        __weak SP18AccountClient *owner=self;
+        [self.turn start:prompt reply:^(NSString *answer){
+            SP18AccountClient *client=owner;
+            client.turn=nil;
+            [client finish:answer code:0];
+        }];
         return;
     }
     NSUInteger generation=self.generation;
@@ -112,7 +118,7 @@ static BOOL DelegateMatches(void) {
                 // Last-action output, tested through the same ABI in the probe.
                 request.outputBehavior=2;request.donateInteraction=NO;
                 executor.runRequest=request;executor.delegate=client;client.executor=executor;
-                [client event:fixture?@"workflow-text-data-created":@"workflow-chatgpt-data-created"];
+                [client event:@"workflow-text-data-created"];
                 [executor start];
             } @catch (__unused NSException *exception) {
                 [client event:@"workflow-exception"];[client cancel];

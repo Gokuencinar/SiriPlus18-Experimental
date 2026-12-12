@@ -1,3 +1,7 @@
+# SiriPlus 18 · 0.1.12 en pruebas
+
+El proveedor Cuenta ChatGPT ahora comprueba el estado temporal en una página web independiente por pregunta. Si la comprobación falla, el envío se detiene. El cambio está pendiente de validación en el iPhone. Las pruebas que siguen corresponden a la versión 0.1.11.
+
 # SiriPlus 18 · 0.1.11
 
 Reimplementación experimental para iPhone 11 Pro con iOS 18.7.1 y RootHide. El DEB original 1.4 permanece intacto.

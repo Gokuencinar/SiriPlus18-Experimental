@@ -21,8 +21,8 @@
 }
 - (NSString *)tableView:(__unused UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     if (section == 0) return @"La prueba local usa una respuesta fija y no se conecta a ningún proveedor. Activa Siri después de cambiar estas opciones.";
-    if (section == 1) return [self usesAccount]?@"Preparación de una sesión web propia de ChatGPT, sin API. Inicia sesión en Conectar cuenta web. Las consultas a ChatGPT están pausadas hasta verificar el modo temporal.":@"La API es opcional y tiene su propia clave y cuota. Este modo no usa la suscripción de la cuenta de ChatGPT o Gemini. La clave se guarda en las preferencias y se envía por HTTPS al proveedor configurado.";
-    if (section == 2) return [self usesAccount]?@"Esta versión prepara la conexión temporal. La sesión web es independiente de la app oficial. No borra conversaciones ni cambia la sesión de otras apps. Interrumpir hablando conserva la adaptación experimental de conversación de Siri.":@"Esta versión permite conversar. Las acciones de contactos, calendario y otras aplicaciones todavía no están disponibles.";
+    if (section == 1) return [self usesAccount]?@"Inicia sesión en Conectar cuenta web. Cada pregunta utiliza un chat temporal nuevo, sin clave API. Cierra la ventana antes de usar Siri.":@"La API es opcional y tiene su propia clave y cuota. Este modo no usa la suscripción de la cuenta de ChatGPT o Gemini. La clave se guarda en las preferencias y se envía por HTTPS al proveedor configurado.";
+    if (section == 2) return [self usesAccount]?@"Si no se confirma el modo temporal, SiriPlus no envía la consulta. Para cambiar de cuenta, cierra sesión en la web de SiriPlus e inicia otra. La sesión es independiente de la app de ChatGPT.":@"Esta versión permite conversar. Las acciones de contactos, calendario y otras aplicaciones todavía no están disponibles.";
     return nil;
 }
 - (UITableViewCell *)tableView:(__unused UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)index {
@@ -52,7 +52,7 @@
         cell.accessoryType = index.section == 2 && ![self usesAccount] ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
         if ([self usesAccount]) {
             cell.accessoryType=UITableViewCellAccessoryDisclosureIndicator;
-            if (index.row==1 || index.row==2) cell.detailTextLabel.text=index.row==1?@"Preparando temporales":@"Sin fijar";
+            if (index.row==1 || index.row==2) cell.detailTextLabel.text=index.row==1?@"Solo temporales":@"Sin fijar";
             if(index.row==3) {
                 UISwitch *toggle=[UISwitch new];toggle.on=[self.settings[@"directInterruption"] boolValue];
                 [toggle addTarget:self action:@selector(interruptionToggle:) forControlEvents:UIControlEventValueChanged];
@@ -84,8 +84,8 @@
     if ([self usesAccount] && index.section==2) {
         if(index.row==3)return;
         if(index.row==0){SP18WriteSetting(@"webAccountNonce",NSUUID.UUID.UUIDString);return;}
-        NSArray *titles=@[@"Cuenta web",@"Chats temporales en preparación",@"Esfuerzo de la conexión"];
-        NSArray *messages=@[@"Inicia sesión en la ventana propia de SiriPlus.",@"Se está verificando el modo temporal de la web. Esta versión no envía consultas a ChatGPT. No elimina chats existentes ni modifica el historial personal.",@"Todavía no se fija el esfuerzo por consulta."];
+        NSArray *titles=@[@"Cuenta web",@"Chats temporales",@"Esfuerzo de la conexión"];
+        NSArray *messages=@[@"Inicia sesión en la ventana propia de SiriPlus.",@"Cada pregunta empieza en un chat temporal vacío. Si interrumpes a Siri, la siguiente pregunta inicia otro chat. Las conversaciones anteriores permanecen en tu historial.",@"Todavía no se fija el esfuerzo por consulta."];
         UIAlertController *alert=[UIAlertController alertControllerWithTitle:titles[index.row] message:messages[index.row] preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"Cerrar" style:UIAlertActionStyleCancel handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];

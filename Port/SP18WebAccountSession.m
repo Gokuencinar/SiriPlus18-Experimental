@@ -78,6 +78,20 @@
 
 @implementation SP18WebAccountSession
 + (instancetype)sharedSession { static SP18WebAccountSession *session;static dispatch_once_t once;dispatch_once(&once,^{session=[self new];});return session; }
+- (WKWebViewConfiguration *)newConfiguration {
+    if(@available(iOS 17.0,*)) {
+        WKWebViewConfiguration *config=[WKWebViewConfiguration new];
+        NSUUID *profile=[[NSUUID alloc] initWithUUIDString:@"F77520A6-E3CC-45CC-B36A-4E2F3D0C21F8"];
+        config.websiteDataStore=[WKWebsiteDataStore dataStoreForIdentifier:profile];
+        config.mediaTypesRequiringUserActionForPlayback=WKAudiovisualMediaTypeAll;
+        return config;
+    }
+    return nil;
+}
+- (BOOL)managingAccount { return self.window && (!self.window.hidden || self.returnToSettings); }
++ (NSURLRequest *)temporaryRequest {
+    return [NSURLRequest requestWithURL:[NSURL URLWithString:@"https://chatgpt.com/?temporary-chat=true"]];
+}
 - (void)record:(NSDictionary *)report {
     // Only bounded status/control metadata. No cookies, credentials, HTML,
     // history titles, prompts, answers, URL queries or conversation identifiers.
@@ -90,10 +104,8 @@
     NSAssert(NSThread.isMainThread,@"Main queue required");
     @try {
         if(!self.browser) {
-            WKWebViewConfiguration *config=[WKWebViewConfiguration new];
-            if(@available(iOS 17.0,*))config.websiteDataStore=[WKWebsiteDataStore dataStoreForIdentifier:[[NSUUID alloc] initWithUUIDString:@"F77520A6-E3CC-45CC-B36A-4E2F3D0C21F8"]];
-            else { [self record:@{@"event":@"isolated-store-unavailable"}];return; }
-            config.mediaTypesRequiringUserActionForPlayback=WKAudiovisualMediaTypeAll;
+            WKWebViewConfiguration *config=[self newConfiguration];
+            if(!config){ [self record:@{@"event":@"isolated-store-unavailable"}];return; }
             self.browser=[SP18AccountBrowser new];self.browser.owner=self;
             self.browser.webView=[[WKWebView alloc] initWithFrame:CGRectZero configuration:config];
             self.browser.webView.navigationDelegate=self.browser;self.browser.webView.UIDelegate=self.browser;
@@ -151,7 +163,7 @@
         });
     }
 }
-- (void)newTemporaryPage { [self.browser.webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://chatgpt.com/?temporary-chat=true"]]]; }
+- (void)newTemporaryPage { [self.browser.webView loadRequest:[SP18WebAccountSession temporaryRequest]]; }
 - (void)inspectState {
     if(!self.browser.webView)return;
     // Inspect only the empty home page, never a saved conversation or a login
@@ -164,7 +176,7 @@
         if([result isKindOfClass:NSDictionary.class]){
             [strongSelf record:@{@"event":@"page-controls",@"controls":result}];
             if([result[@"main"] boolValue] && [result[@"editor"] isKindOfClass:NSDictionary.class])
-                strongSelf.browser.status.text=[result[@"temporaryHeading"] boolValue]?@"Chat temporal visible. Envío en preparación.":@"Pulsa Temporal para iniciar un chat temporal.";
+                strongSelf.browser.status.text=[result[@"temporaryHeading"] boolValue]?@"Chat temporal visible. Pulsa Cerrar para usar Siri.":@"Pulsa Temporal para iniciar un chat temporal.";
         }
     }];
 }
