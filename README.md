@@ -14,7 +14,7 @@ Tras iniciar sesión, pulsa **Temporal** y el icono de información. Hasta compr
 
 El paquete se compiló en [GitHub Actions](https://github.com/Gokuencinar/SiriPlus18-Experimental/actions/runs/48971194143) desde `1d9832c042ae3934ed18720098f40c89baf2ddca`. Se comprobaron los dos binarios arm64e, las páginas firmadas, el registro del panel, la simulación de instalación, la versión instalada y la carga de los tres grupos de hooks de Siri. El repositorio volvió a privado. SHA-256 del DEB `589ecc182f84b3da4c82944984a80a20e80f7a6d7bd4f1bf8872b7cd1f2191f5`.
 
-El diagnóstico independiente del XS se ejecutó en el 11 Pro. PreferenceLoader construyó una entrada de tipo enlace. Queda pendiente confirmar el panel en Ajustes y el cambio de aplicación.
+El panel aparece en Ajustes → Tweaks. Al desplegar y volver a cerrar Proveedor en el 11 Pro se mantuvo seleccionada Cuenta ChatGPT y no apareció la pantalla de Beats. Antes de introducir datos de acceso, se abrió Reloj desde Ajustes y se volvió a Ajustes con jb-p1lot. Se registraron `settings-suspended` y `settings-resumed`. Esta prueba comprueba la visibilidad de la ventana. La verificación en dos pasos requiere una prueba del usuario.
 
 ## Resultado histórico de la versión 0.1.8
 
