@@ -5,5 +5,6 @@
 <key>bundle</key><string>SiriPlus18Prefs</string>
 <key>detail</key><string>SP18RootController</string>
 <key>isController</key><true/>
+<key>id</key><string>com.gokuencinar.siriplus18.prefs</string>
 <key>label</key><string>SiriPlus 18</string>
 </dict></dict></plist>

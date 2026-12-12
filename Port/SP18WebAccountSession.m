@@ -13,7 +13,7 @@
 @end
 @interface SP18WebAccountSession ()
 @property(nonatomic,strong) UIWindow *window;
-@property(nonatomic,strong) UIWindow *resumeWindow;
+@property(nonatomic) BOOL returnToSettings;
 @property(nonatomic,strong) SP18AccountBrowser *browser;
 @property(nonatomic,weak) UIWindow *previousKeyWindow;
 - (void)closeAccount;
@@ -24,15 +24,15 @@
 
 @implementation SP18AccountBrowser
 - (void)viewDidLoad {
-    [super viewDidLoad];self.title=@"SiriPlus";self.view.backgroundColor=UIColor.systemBackgroundColor;
-    self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:@"Minimizar" style:UIBarButtonItemStylePlain target:self action:@selector(minimize:)];
+    [super viewDidLoad];self.title=nil;self.view.backgroundColor=UIColor.systemBackgroundColor;
+    self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:@"Ocultar" style:UIBarButtonItemStylePlain target:self action:@selector(minimize:)];
     self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:self.popup?@"Atrás":@"Cerrar" style:UIBarButtonItemStylePlain target:self action:@selector(close:)];
     if(!self.popup)self.navigationItem.rightBarButtonItems=@[
         self.navigationItem.rightBarButtonItem,
         [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"info.circle"] style:UIBarButtonItemStylePlain target:self action:@selector(inspect:)],
         [[UIBarButtonItem alloc] initWithTitle:@"Temporal" style:UIBarButtonItemStylePlain target:self action:@selector(fresh:)]];
     if(!self.popup)self.navigationItem.rightBarButtonItems[1].accessibilityLabel=@"Estado";
-    self.status=[UILabel new];self.status.text=@"Para consultar un código, pulsa Minimizar y después Volver a SiriPlus.";self.status.numberOfLines=0;self.status.font=[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    self.status=[UILabel new];self.status.text=@"Cambia de app con el selector y vuelve a Ajustes para continuar.";self.status.numberOfLines=0;self.status.font=[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     self.status.translatesAutoresizingMaskIntoConstraints=NO;self.webView.translatesAutoresizingMaskIntoConstraints=NO;
     [self.view addSubview:self.status];[self.view addSubview:self.webView];
     [NSLayoutConstraint activateConstraints:@[
@@ -49,7 +49,7 @@
 - (void)inspect:(__unused id)sender { [self.owner inspectState]; }
 - (void)fresh:(__unused id)sender { [self.owner newTemporaryPage]; }
 - (void)webView:(WKWebView *)webView didFinishNavigation:(__unused WKNavigation *)navigation {
-    self.status.text=[NSString stringWithFormat:@"%@ · Pulsa Minimizar para consultar el código en otra app.",webView.URL.host?:@"Cargando"];
+    self.status.text=[NSString stringWithFormat:@"%@ · Puedes cambiar de app y volver a Ajustes para continuar.",webView.URL.host?:@"Cargando"];
     if(!self.popup)[self.owner inspectState];
 }
 - (void)webView:(__unused WKWebView *)view didFailProvisionalNavigation:(__unused WKNavigation *)navigation withError:(NSError *)error {
@@ -104,11 +104,14 @@
                 if(self.previousKeyWindow)break;
             }
             if(scene)self.window=[[UIWindow alloc] initWithWindowScene:scene];else self.window=[[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-            self.window.frame=UIScreen.mainScreen.bounds;self.window.windowLevel=UIWindowLevelAlert+5000;
+            // Leave the home indicator and its gesture region to iOS.
+            CGRect frame=scene?scene.coordinateSpace.bounds:UIScreen.mainScreen.bounds;
+            frame.size.height-=MAX(28.0,self.previousKeyWindow.safeAreaInsets.bottom);
+            self.window.frame=frame;self.window.windowLevel=UIWindowLevelAlert+1;
             self.window.rootViewController=[[UINavigationController alloc] initWithRootViewController:self.browser];
             [self newTemporaryPage];
         }
-        self.resumeWindow.hidden=YES;self.resumeWindow=nil;
+        self.returnToSettings=NO;
         UIWindow *current=self.window.windowScene.keyWindow;
         if(current && current!=self.window)self.previousKeyWindow=current;
         self.window.hidden=NO;[self.window makeKeyAndVisible];
@@ -116,38 +119,29 @@
     } @catch(__unused NSException *exception) { [self record:@{@"event":@"account-window-unavailable"}]; }
 }
 - (void)closeAccount {
-    self.resumeWindow.hidden=YES;self.resumeWindow=nil;
+    self.returnToSettings=NO;
+    if(!self.window || self.window.hidden)return;
     [self.window endEditing:YES];
-    self.window.hidden=YES;[self.previousKeyWindow makeKeyWindow];
+    BOOL wasKey=self.window.isKeyWindow;
+    self.window.hidden=YES;
+    if(wasKey)[self.previousKeyWindow makeKeyWindow];
+    [self record:@{@"event":@"account-hidden"}];
 }
 - (void)minimizeAccount {
-    // Keep the entire navigation stack alive, including provider popups.
-    // Only the small return button occupies the screen while the user is away.
-    CGRect bounds=self.window.bounds;
-    CGFloat top=self.window.safeAreaInsets.top;
-    UIWindowScene *scene=self.window.windowScene;
     [self closeAccount];
-    CGRect frame=CGRectMake(CGRectGetWidth(bounds)-166,MAX(48,top)+56,158,44);
-    UIWindow *pill=scene?[[UIWindow alloc] initWithWindowScene:scene]:[[UIWindow alloc] initWithFrame:frame];
-    pill.windowLevel=self.window.windowLevel;
-    pill.rootViewController=[UIViewController new];
-    pill.frame=frame;
-    UIButton *button=[UIButton buttonWithType:UIButtonTypeSystem];
-    [button setTitle:@"Volver a SiriPlus" forState:UIControlStateNormal];
-    [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-    button.backgroundColor=UIColor.systemIndigoColor;
-    button.layer.cornerRadius=20;
-    button.frame=pill.bounds;
-    button.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
-    [button addTarget:self action:@selector(showAccount) forControlEvents:UIControlEventTouchUpInside];
-    [pill.rootViewController.view addSubview:button];
-    self.resumeWindow=pill;
-    pill.hidden=NO;
-    [self record:@{@"event":@"account-minimized"}];
-    __weak UIWindow *weakPill=pill;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,180*NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        if(weakPill && self.resumeWindow==weakPill){self.resumeWindow.hidden=YES;self.resumeWindow=nil;}
-    });
+    // The Settings row can also reopen the same page without a scene change.
+}
+- (void)settingsDidChange:(NSString *)event {
+    if(!self.window)return;
+    if([event isEqualToString:@"leave-panel"]) { [self closeAccount];return; }
+    if([event isEqualToString:@"settings-inactive"] && !self.window.hidden) {
+        [self closeAccount];
+        self.returnToSettings=YES;
+        [self record:@{@"event":@"settings-suspended"}];
+    } else if([event isEqualToString:@"settings-active"] && self.returnToSettings) {
+        [self showAccount];
+        [self record:@{@"event":@"settings-resumed"}];
+    }
 }
 - (void)newTemporaryPage { [self.browser.webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://chatgpt.com/?temporary-chat=true"]]]; }
 - (void)inspectState {

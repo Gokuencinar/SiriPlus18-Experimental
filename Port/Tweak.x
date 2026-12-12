@@ -294,6 +294,10 @@ static void RunRequestedDiagnostic(void) {
         Event([answer isEqualToString:@"4"]?@"probe-answer-is-four":@"probe-answer-has-text");
     }];
 }
+static void AccountScene(__unused CFNotificationCenterRef center,__unused void *observer,CFStringRef name,__unused const void *object,__unused CFDictionaryRef userInfo) {
+    NSString *event=[(__bridge NSString *)name lastPathComponent];
+    dispatch_async(dispatch_get_main_queue(),^{ [[SP18WebAccountSession sharedSession] settingsDidChange:event]; });
+}
 static void Reload(__unused CFNotificationCenterRef center,__unused void *observer,__unused CFStringRef name,__unused const void *object,__unused CFDictionaryRef userInfo) {
     dispatch_async(dispatch_get_main_queue(),^{
         Cancel(); [client reset]; [diagnosticClient reset]; settings = SP18ReadSettings(); Event(@"settings-reloaded");
@@ -315,6 +319,11 @@ static void Reload(__unused CFNotificationCenterRef center,__unused void *observ
             pending = [NSMutableArray array]; settings = SP18ReadSettings();
             CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),NULL,Reload,
                 (__bridge CFStringRef)SP18Changed,NULL,CFNotificationSuspensionBehaviorDeliverImmediately);
+            for(NSString *suffix in @[@"settings-inactive",@"settings-active",@"leave-panel"]) {
+                NSString *event=[SP18Domain stringByAppendingPathComponent:suffix];
+                CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),NULL,AccountScene,
+                    (__bridge CFStringRef)event,NULL,CFNotificationSuspensionBehaviorDeliverImmediately);
+            }
             Install(); _dyld_register_func_for_add_image(ImageAdded); Event(@"loaded");
         });
     }

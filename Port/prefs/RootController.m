@@ -12,7 +12,23 @@
 - (void)setRootController:(__unused id)controller {}
 - (void)setParentController:(__unused id)controller {}
 - (void)setSpecifier:(__unused id)specifier {}
-- (void)viewDidLoad { [super viewDidLoad]; self.title = @"SiriPlus 18"; self.settings = SP18ReadSettings(); }
+- (void)viewDidLoad {
+    [super viewDidLoad]; self.title = @"SiriPlus 18"; self.settings = SP18ReadSettings();
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sceneChanged:) name:UISceneWillDeactivateNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sceneChanged:) name:UISceneDidActivateNotification object:nil];
+}
+- (void)sceneChanged:(NSNotification *)note {
+    if (!self.viewIfLoaded.window || note.object!=self.viewIfLoaded.window.windowScene) return;
+    BOOL active=[note.name isEqualToString:UISceneDidActivateNotification];
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+        active?CFSTR("com.gokuencinar.siriplus18/settings-active"):CFSTR("com.gokuencinar.siriplus18/settings-inactive"),
+        NULL,NULL,true);
+}
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+        CFSTR("com.gokuencinar.siriplus18/leave-panel"),NULL,NULL,true);
+}
 - (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; self.settings = SP18ReadSettings(); [self.tableView reloadData]; }
 - (BOOL)usesAccount { return [self.settings[@"provider"] isEqualToString:@"chatgpt-account"]; }
 - (NSInteger)numberOfSectionsInTableView:(__unused UITableView *)tableView { return [self usesAccount]?3:4; }
