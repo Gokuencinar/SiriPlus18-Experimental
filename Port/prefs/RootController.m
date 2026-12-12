@@ -1,11 +1,12 @@
 #import <UIKit/UIKit.h>
+#import <Preferences/PSListController.h>
 #import "SP18Settings.h"
 
-@interface SP18RootController : UITableViewController
+@interface SP18SettingsTableController : UITableViewController
 @property(nonatomic,copy) NSDictionary *settings;
 @end
 
-@implementation SP18RootController
+@implementation SP18SettingsTableController
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 // Optional hosting callbacks supplied by PreferenceLoader's Preferences host.
 - (void)setRootController:(__unused id)controller {}
@@ -64,7 +65,7 @@
         field.text = self.settings[key];
     }];
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
-    __weak SP18RootController *weakSelf = self;
+    __weak SP18SettingsTableController *weakSelf = self;
     [alert addAction:[UIAlertAction actionWithTitle:@"Guardar" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
         SP18WriteSetting(key,[alert.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] ?: @"");
         weakSelf.settings = SP18ReadSettings(); [weakSelf.tableView reloadData];
@@ -97,5 +98,23 @@
         [self edit:keys[index.row] title:titles[index.row] secret:index.row == 2];
     } else if (index.section == 2 && ![self usesAccount]) [self edit:@"instructions" title:@"Instrucciones" secret:NO];
     else if (index.section == 3) { SP18WriteSetting(@"resetAt",@(NSDate.date.timeIntervalSince1970)); }
+}
+@end
+
+// PreferenceLoader expects a Preferences controller as the bundle entry point.
+// Keep the table in a child controller so its public UIKit data-source contract
+// remains independent from PSListController's specifier implementation.
+@interface SP18RootController : PSListController
+@property(nonatomic,strong) SP18SettingsTableController *sp18TableController;
+@end
+@implementation SP18RootController
+- (NSArray *)specifiers { return @[]; }
+- (void)viewDidLoad {
+    [super viewDidLoad];self.title=@"SiriPlus 18";
+    self.sp18TableController=[SP18SettingsTableController new];
+    [self addChildViewController:self.sp18TableController];
+    UIView *content=self.sp18TableController.view;content.frame=self.view.bounds;
+    content.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+    [self.view addSubview:content];[self.sp18TableController didMoveToParentViewController:self];
 }
 @end

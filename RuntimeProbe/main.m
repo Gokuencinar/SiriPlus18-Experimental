@@ -6,6 +6,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "SpeechCode.h"
+#include "PanelProbe.h"
 
 static void check(const char *classname, const char * const *selectors) {
     Class cls = objc_getClass(classname);
@@ -36,6 +37,8 @@ static void check(const char *classname, const char * const *selectors) {
 
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
+    if(argc==2 && !strcmp(argv[1],"--panel-metadata")){int result=SP18PanelProbe();fflush(NULL);_exit(result);}
+    if(argc==2 && !strcmp(argv[1],"--open-web-account"))return SP18OpenWebAccount();
     if (argc == 2 && (strcmp(argv[1],"--enable-local-test")==0 || strcmp(argv[1],"--disable-local-test")==0)) {
         if (getuid()!=501) { puts("Run configuration as mobile"); return 77; }
         CFStringRef domain = CFSTR("com.gokuencinar.siriplus18");

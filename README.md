@@ -1,3 +1,5 @@
+> En desarrollo: 0.1.10 corrige el registro y usa PSListController como entrada del panel. Falta compilarla y comprobarla en Ajustes; la instalación y las limitaciones descritas abajo corresponden a 0.1.9. El envío temporal sigue pendiente.
+
 # SiriPlus 18 — 0.1.9, preparación de chats temporales
 
 Reimplementación original para iPhone 11 Pro con iOS 18.7.1 y RootHide. El DEB antiguo SiriPlus 1.4 no contenía fuentes y permanece intacto. Este proyecto es independiente de SiriPlus 2.0 de Havoc.

@@ -1,6 +1,6 @@
 Package: com.gokuencinar.siriplus18.runtimeprobe
 Name: SiriPlus18 Runtime Probe
-Version: 0.1.7
+Version: 0.1.9
 Architecture: iphoneos-arm64e
 Description: Metadata-only Siri API inspection tool; no hooks or automatic execution
 Maintainer: GokuEn
