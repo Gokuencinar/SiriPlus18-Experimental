@@ -13,21 +13,26 @@
 @end
 @interface SP18WebAccountSession ()
 @property(nonatomic,strong) UIWindow *window;
+@property(nonatomic,strong) UIWindow *resumeWindow;
 @property(nonatomic,strong) SP18AccountBrowser *browser;
 @property(nonatomic,weak) UIWindow *previousKeyWindow;
 - (void)closeAccount;
+- (void)minimizeAccount;
 - (void)newTemporaryPage;
 - (void)record:(NSDictionary *)report;
 @end
 
 @implementation SP18AccountBrowser
 - (void)viewDidLoad {
-    [super viewDidLoad];self.title=@"Cuenta de SiriPlus";self.view.backgroundColor=UIColor.systemBackgroundColor;
-    self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:@"Cerrar" style:UIBarButtonItemStylePlain target:self action:@selector(close:)];
+    [super viewDidLoad];self.title=@"SiriPlus";self.view.backgroundColor=UIColor.systemBackgroundColor;
+    self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:@"Minimizar" style:UIBarButtonItemStylePlain target:self action:@selector(minimize:)];
+    self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:self.popup?@"Atrás":@"Cerrar" style:UIBarButtonItemStylePlain target:self action:@selector(close:)];
     if(!self.popup)self.navigationItem.rightBarButtonItems=@[
-        [[UIBarButtonItem alloc] initWithTitle:@"Estado" style:UIBarButtonItemStylePlain target:self action:@selector(inspect:)],
+        self.navigationItem.rightBarButtonItem,
+        [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"info.circle"] style:UIBarButtonItemStylePlain target:self action:@selector(inspect:)],
         [[UIBarButtonItem alloc] initWithTitle:@"Temporal" style:UIBarButtonItemStylePlain target:self action:@selector(fresh:)]];
-    self.status=[UILabel new];self.status.text=@"Inicia sesión aquí para preparar los chats temporales de SiriPlus.";self.status.numberOfLines=0;self.status.font=[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    if(!self.popup)self.navigationItem.rightBarButtonItems[1].accessibilityLabel=@"Estado";
+    self.status=[UILabel new];self.status.text=@"Para consultar un código, pulsa Minimizar y después Volver a SiriPlus.";self.status.numberOfLines=0;self.status.font=[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     self.status.translatesAutoresizingMaskIntoConstraints=NO;self.webView.translatesAutoresizingMaskIntoConstraints=NO;
     [self.view addSubview:self.status];[self.view addSubview:self.webView];
     [NSLayoutConstraint activateConstraints:@[
@@ -39,11 +44,12 @@
         [self.webView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
         [self.webView.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor]]];
 }
+- (void)minimize:(__unused id)sender { [self.owner minimizeAccount]; }
 - (void)close:(__unused id)sender { if(self.popup)[self.navigationController popViewControllerAnimated:YES];else[self.owner closeAccount]; }
 - (void)inspect:(__unused id)sender { [self.owner inspectState]; }
 - (void)fresh:(__unused id)sender { [self.owner newTemporaryPage]; }
 - (void)webView:(WKWebView *)webView didFinishNavigation:(__unused WKNavigation *)navigation {
-    self.status.text=[@"Sitio: " stringByAppendingString:webView.URL.host?:@"cargando"];
+    self.status.text=[NSString stringWithFormat:@"%@ · Pulsa Minimizar para consultar el código en otra app.",webView.URL.host?:@"Cargando"];
     if(!self.popup)[self.owner inspectState];
 }
 - (void)webView:(__unused WKWebView *)view didFailProvisionalNavigation:(__unused WKNavigation *)navigation withError:(NSError *)error {
@@ -102,11 +108,47 @@
             self.window.rootViewController=[[UINavigationController alloc] initWithRootViewController:self.browser];
             [self newTemporaryPage];
         }
+        self.resumeWindow.hidden=YES;self.resumeWindow=nil;
+        UIWindow *current=self.window.windowScene.keyWindow;
+        if(current && current!=self.window)self.previousKeyWindow=current;
         self.window.hidden=NO;[self.window makeKeyAndVisible];
         [self record:@{@"event":@"account-window-shown"}];
     } @catch(__unused NSException *exception) { [self record:@{@"event":@"account-window-unavailable"}]; }
 }
-- (void)closeAccount { self.window.hidden=YES;[self.previousKeyWindow makeKeyWindow]; }
+- (void)closeAccount {
+    self.resumeWindow.hidden=YES;self.resumeWindow=nil;
+    [self.window endEditing:YES];
+    self.window.hidden=YES;[self.previousKeyWindow makeKeyWindow];
+}
+- (void)minimizeAccount {
+    // Keep the entire navigation stack alive, including provider popups.
+    // Only the small return button occupies the screen while the user is away.
+    CGRect bounds=self.window.bounds;
+    CGFloat top=self.window.safeAreaInsets.top;
+    UIWindowScene *scene=self.window.windowScene;
+    [self closeAccount];
+    CGRect frame=CGRectMake(CGRectGetWidth(bounds)-166,MAX(48,top)+56,158,44);
+    UIWindow *pill=scene?[[UIWindow alloc] initWithWindowScene:scene]:[[UIWindow alloc] initWithFrame:frame];
+    pill.windowLevel=self.window.windowLevel;
+    pill.rootViewController=[UIViewController new];
+    pill.frame=frame;
+    UIButton *button=[UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:@"Volver a SiriPlus" forState:UIControlStateNormal];
+    [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    button.backgroundColor=UIColor.systemIndigoColor;
+    button.layer.cornerRadius=20;
+    button.frame=pill.bounds;
+    button.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+    [button addTarget:self action:@selector(showAccount) forControlEvents:UIControlEventTouchUpInside];
+    [pill.rootViewController.view addSubview:button];
+    self.resumeWindow=pill;
+    pill.hidden=NO;
+    [self record:@{@"event":@"account-minimized"}];
+    __weak UIWindow *weakPill=pill;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,180*NSEC_PER_SEC),dispatch_get_main_queue(),^{
+        if(weakPill && self.resumeWindow==weakPill){self.resumeWindow.hidden=YES;self.resumeWindow=nil;}
+    });
+}
 - (void)newTemporaryPage { [self.browser.webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://chatgpt.com/?temporary-chat=true"]]]; }
 - (void)inspectState {
     if(!self.browser.webView)return;
@@ -119,7 +161,8 @@
         if(error){[strongSelf record:@{@"event":@"page-inspection-unavailable",@"code":@(error.code)}];return;}
         if([result isKindOfClass:NSDictionary.class]){
             [strongSelf record:@{@"event":@"page-controls",@"controls":result}];
-            strongSelf.browser.status.text=@"Conexión web en preparación. Las consultas se activarán al verificar el modo temporal.";
+            if([result[@"main"] boolValue] && [result[@"editor"] isKindOfClass:NSDictionary.class])
+                strongSelf.browser.status.text=[result[@"temporaryHeading"] boolValue]?@"Chat temporal visible. Envío en preparación.":@"Pulsa Temporal para iniciar un chat temporal.";
         }
     }];
 }
