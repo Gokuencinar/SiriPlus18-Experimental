@@ -1,6 +1,6 @@
 Package: com.gokuencinar.siriplus18
 Name: SiriPlus 18 Experimental
-Version: 0.1.10
+Version: 0.1.11
 Architecture: iphoneos-arm64e
 Description: Experimental Siri replacement and isolated web-account setup for Temporary Chat on iOS 18.7.1
 Maintainer: GokuEn

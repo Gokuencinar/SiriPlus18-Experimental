@@ -4,35 +4,18 @@
 
 @interface SP18SettingsTableController : UITableViewController
 @property(nonatomic,copy) NSDictionary *settings;
+@property(nonatomic) BOOL choosingProvider;
 @end
 
 @implementation SP18SettingsTableController
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
-// Optional hosting callbacks supplied by PreferenceLoader's Preferences host.
-- (void)setRootController:(__unused id)controller {}
-- (void)setParentController:(__unused id)controller {}
-- (void)setSpecifier:(__unused id)specifier {}
 - (void)viewDidLoad {
-    [super viewDidLoad]; self.title = @"SiriPlus 18"; self.settings = SP18ReadSettings();
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sceneChanged:) name:UISceneWillDeactivateNotification object:nil];
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sceneChanged:) name:UISceneDidActivateNotification object:nil];
-}
-- (void)sceneChanged:(NSNotification *)note {
-    if (!self.viewIfLoaded.window || note.object!=self.viewIfLoaded.window.windowScene) return;
-    BOOL active=[note.name isEqualToString:UISceneDidActivateNotification];
-    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
-        active?CFSTR("com.gokuencinar.siriplus18/settings-active"):CFSTR("com.gokuencinar.siriplus18/settings-inactive"),
-        NULL,NULL,true);
-}
-- (void)viewWillDisappear:(BOOL)animated {
-    [super viewWillDisappear:animated];
-    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
-        CFSTR("com.gokuencinar.siriplus18/leave-panel"),NULL,NULL,true);
+    [super viewDidLoad];self.title=@"SiriPlus 18";self.settings=SP18ReadSettings();
 }
 - (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; self.settings = SP18ReadSettings(); [self.tableView reloadData]; }
 - (BOOL)usesAccount { return [self.settings[@"provider"] isEqualToString:@"chatgpt-account"]; }
 - (NSInteger)numberOfSectionsInTableView:(__unused UITableView *)tableView { return [self usesAccount]?3:4; }
-- (NSInteger)tableView:(__unused UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return section == 0 ? 2 : section == 1 ? ([self usesAccount]?1:4) : ([self usesAccount]?4:1); }
+- (NSInteger)tableView:(__unused UITableView *)tableView numberOfRowsInSection:(NSInteger)section { if(section==1 && self.choosingProvider)return 4; return section == 0 ? 2 : section == 1 ? ([self usesAccount]?1:4) : ([self usesAccount]?4:1); }
 - (NSString *)tableView:(__unused UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
     return @[@"Conversación experimental",@"Proveedor de IA",[self usesAccount]?@"Cuenta ChatGPT":@"Respuesta",@"Contexto"][section];
 }
@@ -50,12 +33,20 @@
         UISwitch *toggle = [UISwitch new]; toggle.on = [self.settings[key] boolValue]; toggle.tag = index.row;
         [toggle addTarget:self action:@selector(toggle:) forControlEvents:UIControlEventValueChanged]; cell.accessoryView = toggle;
     } else if (index.section == 1) {
+        if(self.choosingProvider && index.row>0) {
+            NSInteger option=index.row-1;
+            cell.textLabel.text=@[@"Cuenta ChatGPT (sin API)",@"OpenAI API (opcional)",@"Gemini API (opcional)"][option];
+            if([self.settings[@"provider"] isEqualToString:@[@"chatgpt-account",@"openai",@"gemini"][option]])
+                cell.accessoryType=UITableViewCellAccessoryCheckmark;
+            return cell;
+        }
         NSArray *labels = @[@"Proveedor",@"Modelo",@"Clave API",@"URL base OpenAI"];
         NSArray *keys = @[@"provider",@"model",@"apiKey",@"baseURL"];
         cell.textLabel.text = labels[index.row]; NSString *value = self.settings[keys[index.row]];
         cell.detailTextLabel.text = index.row == 2 ? (value.length ? @"Configurada" : @"Sin configurar") : (value.length ? value : @"Sin configurar");
         if (index.row==0) cell.detailTextLabel.text=[self usesAccount]?@"Cuenta ChatGPT":[value isEqualToString:@"gemini"]?@"Gemini API":@"OpenAI API";
-        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        cell.accessoryType = self.choosingProvider?UITableViewCellAccessoryNone:UITableViewCellAccessoryDisclosureIndicator;
+        if(self.choosingProvider)cell.detailTextLabel.text=@"Cerrar opciones";
     } else {
         cell.textLabel.text = [self usesAccount]?@[@"Conectar cuenta web",@"Chats",@"Esfuerzo",@"Interrumpir hablando"][index.row]:index.section == 2 ? @"Instrucciones" : @"Borrar conversación";
         cell.accessoryType = index.section == 2 && ![self usesAccount] ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
@@ -99,15 +90,17 @@
         [alert addAction:[UIAlertAction actionWithTitle:@"Cerrar" style:UIAlertActionStyleCancel handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
     } else if (index.section == 1 && index.row == 0) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Proveedor" message:nil preferredStyle:UIAlertControllerStyleAlert];
-        for (NSString *provider in @[@"chatgpt-account",@"openai",@"gemini"]) {
-            NSString *title=[provider isEqualToString:@"chatgpt-account"]?@"Cuenta ChatGPT (sin API)":[provider isEqualToString:@"openai"]?@"OpenAI API (opcional)":@"Gemini API (opcional)";
-            [alert addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *a) {
-                SP18WriteSetting(@"provider",provider); SP18WriteSetting(@"workflowTest",@NO); self.settings = SP18ReadSettings(); [self.tableView reloadData];
-            }]];
+        self.choosingProvider=!self.choosingProvider;
+        [self.tableView reloadData];
+    } else if(index.section==1 && self.choosingProvider) {
+        NSString *provider=@[@"chatgpt-account",@"openai",@"gemini"][index.row-1];
+        if(![provider isEqualToString:self.settings[@"provider"]]) {
+            SP18WriteSetting(@"provider",provider);
+            SP18WriteSetting(@"workflowTest",@NO);
+            self.settings=SP18ReadSettings();
         }
-        [alert addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
-        [self presentViewController:alert animated:YES completion:nil];
+        self.choosingProvider=NO;
+        [self.tableView reloadData];
     } else if (index.section == 1) {
         NSArray *keys = @[@"provider",@"model",@"apiKey",@"baseURL"];
         NSArray *titles = @[@"Proveedor",@"Identificador del modelo",@"Clave API",@"URL base HTTPS"];
@@ -125,6 +118,14 @@
 @end
 @implementation SP18RootController
 - (NSArray *)specifiers { return @[]; }
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    UIView *content=self.sp18TableController.viewIfLoaded;
+    if(content && content.superview==self.view) {
+        content.frame=self.view.bounds;
+        if(self.view.subviews.lastObject!=content)[self.view bringSubviewToFront:content];
+    }
+}
 - (void)viewDidLoad {
     [super viewDidLoad];self.title=@"SiriPlus 18";
     self.sp18TableController=[SP18SettingsTableController new];

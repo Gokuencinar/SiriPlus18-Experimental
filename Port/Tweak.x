@@ -311,6 +311,21 @@ static void Reload(__unused CFNotificationCenterRef center,__unused void *observ
 }
 %ctor {
     @autoreleasepool {
+        // Settings can rebuild its navigation stack or be relaunched during
+        // verification. Observe the app independently of the preference pane.
+        if ([NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.Preferences"]) {
+            for(NSString *name in @[UIApplicationWillResignActiveNotification,UIApplicationDidBecomeActiveNotification,
+                                   UISceneWillDeactivateNotification,UISceneDidActivateNotification]) {
+                [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+                    if([note.object isKindOfClass:UIScene.class] && ![note.object isKindOfClass:UIWindowScene.class])return;
+                    BOOL active=[note.name isEqualToString:UIApplicationDidBecomeActiveNotification] || [note.name isEqualToString:UISceneDidActivateNotification];
+                    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                        active?CFSTR("com.gokuencinar.siriplus18/settings-active"):CFSTR("com.gokuencinar.siriplus18/settings-inactive"),
+                        NULL,NULL,true);
+                }];
+            }
+            return;
+        }
         if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"]) return;
         logQueue = dispatch_queue_create("com.gokuencinar.siriplus18.log",DISPATCH_QUEUE_SERIAL);
         dispatch_async(dispatch_get_main_queue(),^{
@@ -319,7 +334,7 @@ static void Reload(__unused CFNotificationCenterRef center,__unused void *observ
             pending = [NSMutableArray array]; settings = SP18ReadSettings();
             CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),NULL,Reload,
                 (__bridge CFStringRef)SP18Changed,NULL,CFNotificationSuspensionBehaviorDeliverImmediately);
-            for(NSString *suffix in @[@"settings-inactive",@"settings-active",@"leave-panel"]) {
+            for(NSString *suffix in @[@"settings-inactive",@"settings-active"]) {
                 NSString *event=[SP18Domain stringByAppendingPathComponent:suffix];
                 CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),NULL,AccountScene,
                     (__bridge CFStringRef)event,NULL,CFNotificationSuspensionBehaviorDeliverImmediately);

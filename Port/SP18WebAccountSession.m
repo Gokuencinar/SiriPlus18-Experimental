@@ -14,6 +14,7 @@
 @interface SP18WebAccountSession ()
 @property(nonatomic,strong) UIWindow *window;
 @property(nonatomic) BOOL returnToSettings;
+@property(nonatomic) NSUInteger transition;
 @property(nonatomic,strong) SP18AccountBrowser *browser;
 @property(nonatomic,weak) UIWindow *previousKeyWindow;
 - (void)closeAccount;
@@ -112,6 +113,7 @@
             [self newTemporaryPage];
         }
         self.returnToSettings=NO;
+        self.transition++;
         UIWindow *current=self.window.windowScene.keyWindow;
         if(current && current!=self.window)self.previousKeyWindow=current;
         self.window.hidden=NO;[self.window makeKeyAndVisible];
@@ -119,6 +121,7 @@
     } @catch(__unused NSException *exception) { [self record:@{@"event":@"account-window-unavailable"}]; }
 }
 - (void)closeAccount {
+    self.transition++;
     self.returnToSettings=NO;
     if(!self.window || self.window.hidden)return;
     [self.window endEditing:YES];
@@ -133,14 +136,19 @@
 }
 - (void)settingsDidChange:(NSString *)event {
     if(!self.window)return;
-    if([event isEqualToString:@"leave-panel"]) { [self closeAccount];return; }
-    if([event isEqualToString:@"settings-inactive"] && !self.window.hidden) {
+    if([event isEqualToString:@"settings-inactive"]) {
+        self.transition++;
+        if(self.window.hidden)return;
         [self closeAccount];
         self.returnToSettings=YES;
         [self record:@{@"event":@"settings-suspended"}];
     } else if([event isEqualToString:@"settings-active"] && self.returnToSettings) {
-        [self showAccount];
-        [self record:@{@"event":@"settings-resumed"}];
+        NSUInteger transition=++self.transition;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,300*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+            if(!self.returnToSettings || transition!=self.transition)return;
+            [self showAccount];
+            if(!self.window.hidden)[self record:@{@"event":@"settings-resumed"}];
+        });
     }
 }
 - (void)newTemporaryPage { [self.browser.webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://chatgpt.com/?temporary-chat=true"]]]; }
