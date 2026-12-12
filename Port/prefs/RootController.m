@@ -21,8 +21,8 @@
 }
 - (NSString *)tableView:(__unused UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     if (section == 0) return @"La prueba local usa una respuesta fija y no se conecta a ningún proveedor. Activa Siri después de cambiar estas opciones.";
-    if (section == 1) return [self usesAccount]?@"Usa la cuenta activa en la app oficial de ChatGPT, sin clave API. Respuesta dentro de Siri comprobada en iOS 18.7.1.":@"La API es opcional y tiene su propia clave y cuota. Este modo no usa la suscripción de la cuenta de ChatGPT o Gemini. La clave se guarda en las preferencias y se envía por HTTPS al proveedor configurado.";
-    if (section == 2) return [self usesAccount]?@"La interrupción directa solicita la conversación continua nativa mientras SiriPlus está activo. Es experimental: cierra y vuelve a abrir Siri tras cambiarla. Gestiona la cuenta en la app oficial. La acción actual crea chats normales y no permite fijar el esfuerzo por consulta.":@"Esta versión permite conversar. Las acciones de contactos, calendario y otras aplicaciones todavía no están disponibles.";
+    if (section == 1) return [self usesAccount]?@"Preparación de una sesión web propia de ChatGPT, sin API. Inicia sesión en Conectar cuenta web. Las consultas a ChatGPT están pausadas hasta verificar el modo temporal.":@"La API es opcional y tiene su propia clave y cuota. Este modo no usa la suscripción de la cuenta de ChatGPT o Gemini. La clave se guarda en las preferencias y se envía por HTTPS al proveedor configurado.";
+    if (section == 2) return [self usesAccount]?@"Esta versión prepara la conexión temporal. La sesión web es independiente de la app oficial. No borra conversaciones ni cambia la sesión de otras apps. Interrumpir hablando conserva la adaptación experimental de conversación de Siri.":@"Esta versión permite conversar. Las acciones de contactos, calendario y otras aplicaciones todavía no están disponibles.";
     return nil;
 }
 - (UITableViewCell *)tableView:(__unused UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)index {
@@ -40,11 +40,11 @@
         if (index.row==0) cell.detailTextLabel.text=[self usesAccount]?@"Cuenta ChatGPT":[value isEqualToString:@"gemini"]?@"Gemini API":@"OpenAI API";
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else {
-        cell.textLabel.text = [self usesAccount]?@[@"Cambiar cuenta en ChatGPT",@"Chats",@"Esfuerzo",@"Interrumpir hablando"][index.row]:index.section == 2 ? @"Instrucciones" : @"Borrar conversación";
+        cell.textLabel.text = [self usesAccount]?@[@"Conectar cuenta web",@"Chats",@"Esfuerzo",@"Interrumpir hablando"][index.row]:index.section == 2 ? @"Instrucciones" : @"Borrar conversación";
         cell.accessoryType = index.section == 2 && ![self usesAccount] ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
         if ([self usesAccount]) {
             cell.accessoryType=UITableViewCellAccessoryDisclosureIndicator;
-            if (index.row==1 || index.row==2) cell.detailTextLabel.text=index.row==1?@"Normales, nuevos":@"Según la app";
+            if (index.row==1 || index.row==2) cell.detailTextLabel.text=index.row==1?@"Preparando temporales":@"Sin fijar";
             if(index.row==3) {
                 UISwitch *toggle=[UISwitch new];toggle.on=[self.settings[@"directInterruption"] boolValue];
                 [toggle addTarget:self action:@selector(interruptionToggle:) forControlEvents:UIControlEventValueChanged];
@@ -75,22 +75,11 @@
     [tableView deselectRowAtIndexPath:index animated:YES];
     if ([self usesAccount] && index.section==2) {
         if(index.row==3)return;
-        NSArray *titles=@[@"Cambiar cuenta",@"Chats de la conexión actual",@"Esfuerzo de la conexión actual"];
-        NSArray *messages=@[@"Abre los ajustes de ChatGPT y usa Cambiar cuenta o Añadir cuenta. Si esa opción no aparece, cierra sesión e inicia la otra cuenta. Después vuelve a Siri. Se cancela cualquier consulta pendiente de SiriPlus.",@"Cada consulta inicia un chat normal que puede aparecer en el historial. La acción de ChatGPT que devuelve texto a Siri no ofrece un parámetro de chat temporal.",@"Puedes elegir Medio en ChatGPT si tu cuenta lo ofrece. La acción que devuelve texto a Siri no permite verificar ni imponer ese esfuerzo en cada consulta."];
+        if(index.row==0){SP18WriteSetting(@"webAccountNonce",NSUUID.UUID.UUIDString);return;}
+        NSArray *titles=@[@"Cuenta web",@"Chats temporales en preparación",@"Esfuerzo de la conexión"];
+        NSArray *messages=@[@"Inicia sesión en la ventana propia de SiriPlus.",@"Se está verificando el modo temporal de la web. Esta versión no envía consultas a ChatGPT. No elimina chats existentes ni modifica el historial personal.",@"Todavía no se fija el esfuerzo por consulta."];
         UIAlertController *alert=[UIAlertController alertControllerWithTitle:titles[index.row] message:messages[index.row] preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"Cerrar" style:UIAlertActionStyleCancel handler:nil]];
-        [alert addAction:[UIAlertAction actionWithTitle:@"Abrir ChatGPT" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
-            // Reset only SiriPlus's in-flight request/context; never touch app credentials.
-            SP18WriteSetting(@"resetAt",@(NSDate.date.timeIntervalSince1970));
-            [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"openai://"] options:@{} completionHandler:^(BOOL success) {
-                if (success) return;
-                dispatch_async(dispatch_get_main_queue(),^{
-                    UIAlertController *failure=[UIAlertController alertControllerWithTitle:@"No se pudo abrir ChatGPT" message:@"Comprueba que la app oficial esté instalada y ábrela desde la pantalla de inicio." preferredStyle:UIAlertControllerStyleAlert];
-                    [failure addAction:[UIAlertAction actionWithTitle:@"Aceptar" style:UIAlertActionStyleDefault handler:nil]];
-                    [self presentViewController:failure animated:YES completion:nil];
-                });
-            }];
-        }]];
         [self presentViewController:alert animated:YES completion:nil];
     } else if (index.section == 1 && index.row == 0) {
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Proveedor" message:nil preferredStyle:UIAlertControllerStyleAlert];

@@ -81,6 +81,13 @@ static BOOL DelegateMatches(void) {
 - (void)request:(NSString *)prompt fixture:(BOOL)fixture completion:(SP18Completion)completion {
     NSAssert(NSThread.isMainThread,@"Main queue required");
     [self cancel];self.completion=completion;
+    // Fail closed during the isolated web-session setup. The legacy AskIntent
+    // cannot guarantee Temporary Chat and must not receive any user prompt.
+    if(!fixture) {
+        [self event:@"temporary-setup-required"];
+        [self finish:@"La conexión de chats temporales de SiriPlus está en preparación. Abre Ajustes, SiriPlus 18, Conectar cuenta web. Esta consulta no se ha enviado a ChatGPT." code:0];
+        return;
+    }
     NSUInteger generation=self.generation;
     __weak SP18AccountClient *weakSelf=self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
@@ -90,9 +97,8 @@ static BOOL DelegateMatches(void) {
             if (!client || client.generation!=generation) return;
             if (!valid || !DelegateMatches()) { [client event:@"workflow-abi-unavailable"];[client finish:nil code:78];return; }
             @try {
-                NSString *identifier=fixture?@"is.workflow.actions.gettext":@"com.openai.chat.AskIntent";
-                NSMutableDictionary *parameters=fixture?[@{@"WFTextActionText":@"Prueba de Atajos de SiriPlus 18 completada. Esta respuesta no utiliza inteligencia artificial."} mutableCopy]:[@{@"prompt":prompt,@"newChat":@YES,@"continuous":@NO,@"ShowWhenRun":@NO,
-                    @"AppIntentDescriptor":@{@"AppIntentIdentifier":@"AskIntent",@"BundleIdentifier":@"com.openai.chat",@"TeamIdentifier":@"2DC432GLL2",@"Name":@"ChatGPT"}} mutableCopy];
+                NSString *identifier=@"is.workflow.actions.gettext";
+                NSMutableDictionary *parameters=[@{@"WFTextActionText":@"Prueba de Atajos de SiriPlus 18 completada. Esta respuesta no utiliza inteligencia artificial."} mutableCopy];
                 parameters[@"UUID"]=NSUUID.UUID.UUIDString;
                 NSDictionary *document=@{@"WFWorkflowClientVersion":@"3612",@"WFWorkflowMinimumClientVersion":@900,
                     @"WFWorkflowMinimumClientVersionString":@"900",@"WFWorkflowName":@"SiriPlus18",

@@ -1,8 +1,16 @@
-# SiriPlus 18 — reimplementación experimental 0.1.8
+# SiriPlus 18 — reimplementación experimental 0.1.9 (preparación web)
 
 Código nuevo para el iPhone 11 Pro con iOS 18.7.1 (22H31) y RootHide. El paquete original SiriPlus 1.4 no contenía fuentes; se conserva intacto. Este proyecto no corresponde a SiriPlus 2.0 de Havoc y no incluye comprobaciones de licencia propias.
 
-## Resultado comprobado el 12-12-2026
+## Estado de desarrollo 0.1.9
+
+Se está preparando una sesión web aislada, con inicio de sesión manual en la página oficial de ChatGPT, para comprobar el modo temporal antes de enviar cada consulta. La sesión no se copia de la app ni de Safari. No se leen cookies, contraseñas ni tokens mediante el tweak.
+
+**Esta build de preparación no envía consultas a ChatGPT.** En modo cuenta devuelve una explicación fija de configuración. Se ha retirado el envío por la acción anterior porque crea chats normales y no devuelve identificadores para borrarlos de forma segura. No se borra ninguna conversación existente. La ventana se abre únicamente desde Conectar cuenta web y todavía requiere validación en el dispositivo. Abrir la URL de chat temporal no se considera prueba de activación.
+
+La respuesta temporal dentro de Siri permanece pendiente de validar la autenticación, los controles de privacidad y el envío/recepción a través de la interfaz web. Los resultados siguientes corresponden exclusivamente a la versión anterior.
+
+## Resultado histórico 0.1.8, comprobado el 12-12-2026
 
 **0.1.8 está instalada y cargada. El usuario confirmó que puede interrumpir una respuesta de Siri hablando directamente, sin decir «Siri» ni tocar la pantalla, y que recibe la respuesta a la pregunta nueva dentro de Siri.**
 
@@ -32,7 +40,7 @@ Se validó una prueba de interrupción con dos preguntas en el dispositivo indic
 
 - **Chats temporales:** no implementados. Cada consulta crea actualmente un chat normal nuevo en ChatGPT. El `AskIntent` que devuelve texto a Siri solo expone pregunta, chat nuevo y modo continuo. `AskIntentV2` declara chat temporal, pero abre la app y no devuelve texto, por lo que ese recorrido no satisface la respuesta dentro de Siri.
 - **Esfuerzo Medio por consulta:** no implementado; la acción actual no permite fijarlo ni comprobarlo.
-- Una sesión web propia requeriría iniciar sesión adicionalmente y verificar el modo temporal antes de enviar cada consulta. Esa alternativa está pendiente de la elección del usuario; no está implementada.
+- Una sesión web propia requeriría iniciar sesión adicionalmente y verificar el modo temporal antes de enviar cada consulta. La ventana de preparación se incorpora en 0.1.9; el envío temporal no está implementado todavía.
 - **Gemini con cuenta de usuario:** no implementado. El recorrido observado de su app abre Gemini y no declara salida de texto.
 - Contexto entre consultas y acciones sobre contactos, calendario u otras aplicaciones.
 - Los modos API de OpenAI y Gemini siguen siendo opcionales y no se probaron con claves reales. No utilizan la suscripción de las cuentas de consumo.

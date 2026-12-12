@@ -10,6 +10,7 @@
 #import "SP18Client.h"
 #import "SP18Settings.h"
 #import "SP18ResponseText.h"
+#import "SP18WebAccountSession.h"
 
 static SP18Client *client;
 static SP18Client *diagnosticClient;
@@ -294,7 +295,15 @@ static void RunRequestedDiagnostic(void) {
     }];
 }
 static void Reload(__unused CFNotificationCenterRef center,__unused void *observer,__unused CFStringRef name,__unused const void *object,__unused CFDictionaryRef userInfo) {
-    dispatch_async(dispatch_get_main_queue(),^{ Cancel(); [client reset]; [diagnosticClient reset]; settings = SP18ReadSettings(); Event(@"settings-reloaded"); RunRequestedDiagnostic(); });
+    dispatch_async(dispatch_get_main_queue(),^{
+        Cancel(); [client reset]; [diagnosticClient reset]; settings = SP18ReadSettings(); Event(@"settings-reloaded");
+        if([settings[@"webAccountNonce"] length]) {
+            CFPreferencesSetValue(CFSTR("webAccountNonce"),NULL,(__bridge CFStringRef)SP18Domain,kCFPreferencesCurrentUser,kCFPreferencesAnyHost);
+            CFPreferencesSynchronize((__bridge CFStringRef)SP18Domain,kCFPreferencesCurrentUser,kCFPreferencesAnyHost);
+            [[SP18WebAccountSession sharedSession] showAccount];
+        }
+        RunRequestedDiagnostic();
+    });
 }
 %ctor {
     @autoreleasepool {
