@@ -1,66 +1,50 @@
-# SiriPlus 18 — reimplementación experimental 0.1.9 (preparación web)
+# SiriPlus 18 — 0.1.9, preparación de chats temporales
 
-Código nuevo para el iPhone 11 Pro con iOS 18.7.1 (22H31) y RootHide. El paquete original SiriPlus 1.4 no contenía fuentes; se conserva intacto. Este proyecto no corresponde a SiriPlus 2.0 de Havoc y no incluye comprobaciones de licencia propias.
+Reimplementación original para iPhone 11 Pro con iOS 18.7.1 y RootHide. El DEB antiguo SiriPlus 1.4 no contenía fuentes y permanece intacto. Este proyecto es independiente de SiriPlus 2.0 de Havoc.
 
-## Estado de desarrollo 0.1.9
+## Estado comprobado el 12-12-2026
 
-Se está preparando una sesión web aislada, con inicio de sesión manual en la página oficial de ChatGPT, para comprobar el modo temporal antes de enviar cada consulta. La sesión no se copia de la app ni de Safari. No se leen cookies, contraseñas ni tokens mediante el tweak.
+**0.1.9 está instalada y cargada. Es una build de preparación: todavía no envía consultas a ChatGPT ni entrega respuestas de chats temporales.** En modo Cuenta ChatGPT, Siri explica que hay que preparar la conexión. La acción anterior que creaba chats normales ya no recibe consultas del usuario. No se elimina ninguna conversación existente.
 
-**Esta build de preparación no envía consultas a ChatGPT.** En modo cuenta devuelve una explicación fija de configuración. Se ha retirado el envío por la acción anterior porque crea chats normales y no devuelve identificadores para borrarlos de forma segura. No se borra ninguna conversación existente. La ventana se abre únicamente desde Conectar cuenta web y todavía requiere validación en el dispositivo. Abrir la URL de chat temporal no se considera prueba de activación.
+Se incorpora una ventana web propia para iniciar sesión manualmente en la página oficial de ChatGPT, con un almacén persistente de WebKit separado de Safari y de la app oficial. No se extrae su sesión. La ventana se abre únicamente desde el panel de Ajustes.
 
-La respuesta temporal dentro de Siri permanece pendiente de validar la autenticación, los controles de privacidad y el envío/recepción a través de la interfaz web. Los resultados siguientes corresponden exclusivamente a la versión anterior.
+Falta validar en el dispositivo la ventana, el inicio de sesión, un indicador inequívoco de modo temporal y la lectura de la respuesta en Siri. La URL con `temporary-chat=true` por sí sola no acredita que el modo esté activo. El envío definitivo deberá comprobar el estado temporal antes de cada consulta; no se usará la acción anterior como fallback.
 
-## Resultado histórico 0.1.8, comprobado el 12-12-2026
+## Preparación en el iPhone
 
-**0.1.8 está instalada y cargada. El usuario confirmó que puede interrumpir una respuesta de Siri hablando directamente, sin decir «Siri» ni tocar la pantalla, y que recibe la respuesta a la pregunta nueva dentro de Siri.**
+1. Abrir Ajustes → SiriPlus 18 y seleccionar Cuenta ChatGPT.
+2. Pulsar **Conectar cuenta web**. Completar el inicio de sesión personalmente en la página oficial, sin compartir contraseña ni códigos.
+3. Pulsar **Temporal** para abrir una página nueva y después **Estado** para obtener metadatos de los controles.
+4. Mantener la conexión en preparación hasta que se valide el envío temporal dentro de Siri.
 
-En la prueba se pidió una respuesta larga y, durante la lectura, se preguntó cuánto es siete más cinco. El usuario confirmó que la lectura se detuvo y que Siri respondió «12». El registro confirma una solicitud nativa de seguimiento durante la lectura, la retirada del turno anterior y dos respuestas entregadas sin cerrar Siri entre ambas. Las latencias observadas fueron 11.836 y 5.711 segundos; no son garantías de velocidad.
+Los diagnósticos de la ventana contienen solo estados y controles acotados, sin HTML, campos de autenticación, cookies, tokens, títulos del historial, consultas ni respuestas. No se inspecciona el contenido de chats guardados. La web no recibe permisos de micrófono o cámara; Siri conserva la entrada de voz.
 
-La disponibilidad nativa de conversación continua ya devolvía verdadero durante esta prueba. No se observó el evento de la llamada explícita a detener audio del hook: la interrupción de voz fue confirmada por el usuario y el recorrido nativo de seguimiento. No se atribuye el resultado a un evento que el registro no contiene.
+## Resultado histórico de la versión 0.1.8
 
-La limpieza de códigos internos de citas (`cite`, `turn…` y delimitadores Unicode privados) se comprobó previamente en Siri y mediante doce casos de Foundation en el XS. Conserva acentos, emojis y otros idiomas. El panel actualizado también se compiló en el XS.
+El usuario confirmó la respuesta de su cuenta de ChatGPT dentro de Siri, sin API, y la interrupción directa durante la lectura, sin decir «Siri» ni tocar nada. En una misma sesión se interrumpió una respuesta larga preguntando cuánto es siete más cinco y se recibió «12». El registro mostró un seguimiento nativo durante la lectura y dos respuestas entregadas. No se observó la llamada explícita a detener audio del hook, por lo que no se le atribuye ese resultado.
 
-## Uso y ajustes
+La limpieza de códigos internos de citas preservando acentos, emojis y otros idiomas se comprobó previamente en el dispositivo y con doce casos de Foundation compilados en el XS. El código de limpieza y los hooks de conversación se conservan; las pruebas funcionales anteriores no demuestran el nuevo transporte web.
 
-En Ajustes → Tweaks → SiriPlus 18, elegir **Cuenta ChatGPT**, activar SiriPlus y mantener **Interrumpir hablando** activado. Cerrar y volver a abrir Siri tras cambiar las opciones de conversación.
+## Compilación y paquete actual
 
-La app oficial de ChatGPT debe estar instalada y con sesión iniciada. Se utiliza su cuenta activa; no hay credenciales personales fijadas en el código ni una clave API obligatoria. Se aplican las funciones y límites de la cuenta. Las modalidades de suscripción no se probaron por separado.
+Build [GitHub Actions 48904602747](https://github.com/Gokuencinar/SiriPlus18-Experimental/actions/runs/48904602747), commit `4162da0297b75e3bcbf58dc1c9ae8d461ee31bf6`. Apple Xcode, SDK 26.5, Theos RootHide fijado por commit y dos binarios arm64e USR00. Se comprobaron páginas firmadas, SHA-256, cinco archivos esperados, ausencia de scripts de mantenimiento, lectura de vuelta tras subir el paquete y simulación de instalación antes del upgrade. Los tres grupos de hooks cargaron y el agente reconectó tras el respring.
 
-**Cambiar cuenta en ChatGPT** abre la app oficial y explica cómo cambiar o añadir la cuenta. Cancela las solicitudes pendientes de SiriPlus. No es un inicio de sesión independiente dentro del tweak. La interfaz nueva de gestión de cuenta todavía no se ha probado físicamente.
+El XS compiló auxiliares arm64 en etapas anteriores con TheosLocal y SDK 17.0. Su puerta de validación arm64e no estaba aprobada; no se forzó ni se degradó la arquitectura del tweak. La build principal actual se hizo en GitHub Actions.
 
-**Interrumpir hablando** es experimental y usa el recorrido nativo de conversación de Siri. El tweak retira los comandos del turno sustituido una sola vez y conserva sus callbacks. Incluye una parada de audio limitada a la conexión de una respuesta propia cuando recibe un inicio de voz. No implementa un grabador de audio propio ni guarda voz o transcripciones en sus registros.
+Por instrucción del usuario, el repositorio fue público durante la compilación y volvió a **privado** al terminar, también tras el intento fallido inicial por una llamada obsoleta de UIKit. Su privacidad se verificó después de instalar. No se subieron SDK Apple, código binario de Apple, el tweak original, capturas, credenciales ni datos del teléfono.
 
-## Comportamiento y límites
+DEB 0.1.9 SHA-256: `937881a14a07d3749197e47d78d508dcca1b5eda2bdf08cd1080a6adbe6088f2`.
 
-El tweak se carga únicamente en SpringBoard y comprueba las firmas completas antes de activar los hooks. Mantiene el plazo del cliente de ChatGPT en 18 segundos y la retención de Siri en 20 segundos. Amplía el plazo nativo antes de que expire, conservando el cierre normal de la petición. Si falla el proveedor, la configuración o la modificación de la respuesta, conserva el recorrido original de Siri.
+El ZIP de preparación contiene fuentes, evidencias sin datos privados y paquetes 0.1.9 y 0.1.8. Las evidencias de versiones anteriores se conservan identificadas por versión. `SHA256SUMS.json` identifica los archivos incluidos.
 
-Se validó una prueba de interrupción con dos preguntas en el dispositivo indicado. Quedan pendientes pruebas prolongadas, distintas rutas de audio, ruido, errores de red y fallback. Los registros propios son limitados y solo contienen eventos y tiempos. No se extraen contraseñas, cookies, tokens ni conversaciones existentes de las apps.
+## Límites y recuperación
 
-## Funciones pendientes
-
-- **Chats temporales:** no implementados. Cada consulta crea actualmente un chat normal nuevo en ChatGPT. El `AskIntent` que devuelve texto a Siri solo expone pregunta, chat nuevo y modo continuo. `AskIntentV2` declara chat temporal, pero abre la app y no devuelve texto, por lo que ese recorrido no satisface la respuesta dentro de Siri.
-- **Esfuerzo Medio por consulta:** no implementado; la acción actual no permite fijarlo ni comprobarlo.
-- Una sesión web propia requeriría iniciar sesión adicionalmente y verificar el modo temporal antes de enviar cada consulta. La ventana de preparación se incorpora en 0.1.9; el envío temporal no está implementado todavía.
-- **Gemini con cuenta de usuario:** no implementado. El recorrido observado de su app abre Gemini y no declara salida de texto.
-- Contexto entre consultas y acciones sobre contactos, calendario u otras aplicaciones.
-- Los modos API de OpenAI y Gemini siguen siendo opcionales y no se probaron con claves reales. No utilizan la suscripción de las cuentas de consumo.
-
-## Compilación y entrega
-
-La build 0.1.8 procede del [trabajo de GitHub Actions 48901338498](https://github.com/Gokuencinar/SiriPlus18-Experimental/actions/runs/48901338498), commit `40ad5824afb673358c303cbf36cb96caab0eff33`. Usa Apple Xcode, SDK 26.5, esquema RootHide y dos binarios arm64e USR00. Se verificaron los hashes, las páginas firmadas, los cinco archivos del paquete, ausencia de scripts de mantenimiento y simulación de instalación antes del upgrade.
-
-El XS compiló los auxiliares arm64 y las comprobaciones de Foundation/panel con TheosLocal y SDK 17.0. No se forzó su validación arm64e. Tampoco se modificaron toolchains del iPhone. La compilación principal se hizo en GitHub Actions.
-
-Por instrucción del usuario, el repositorio fue público durante los trabajos y volvió a **privado** al terminar cada uno. Su estado privado se comprobó de nuevo después de instalar. No se subieron SDK Apple, binarios del tweak original, capturas personales, credenciales ni código Apple extraído durante el diagnóstico.
-
-El ZIP 0.1.8 incluye las fuentes, evidencias sin datos privados, el DEB 0.1.8 y el DEB 0.1.7 anterior como respaldo. El SHA-256 del DEB 0.1.8 es `6b2cbb89a78bf6815915382f0aa3b9e2e8703a04f8e90b6a870da59cd2da790d`. `SHA256SUMS.json` identifica los archivos incluidos.
-
-`Port/` contiene el tweak y el panel. `Port/Tests/` contiene las pruebas del formateador. `WorkflowProbe/`, `RuntimeProbe/` y `RuntimeTrace/` conservan auxiliares de diagnóstico; no deben instalarse como actualizaciones del tweak. `RuntimeProbe` incluye inspección acotada y de solo lectura de métodos seleccionados; los datos binarios de Apple obtenidos se conservaron únicamente en `work/` y no forman parte de la entrega. `CI/` contiene el flujo manual de compilación.
-
-## Recuperación
-
-Desactivar **Interrumpir hablando** desactiva la adaptación experimental de conversación en nuevas sesiones. Desactivar **Activar SiriPlus 18** conserva el recorrido nativo de Siri. Cerrar y volver a abrir Siri después del cambio. Para retirar el prototipo, eliminar únicamente `com.gokuencinar.siriplus18` y recargar SpringBoard con el método habitual del jailbreak. El paquete 0.1.7 queda como respaldo; en él no se confirmó la interrupción directa.
+- Pendientes: envío y respuesta temporal en Siri, esfuerzo Medio por consulta, Gemini con cuenta de consumo y contexto entre consultas.
+- Las API de OpenAI y Gemini siguen siendo modalidades opcionales, con clave y cuota propias; no se probaron con claves reales y no usan la suscripción de consumo.
+- No se identifican ni eliminan chats creados anteriormente por SiriPlus: la acción anterior no devuelve su identificador. No se borra el historial personal.
+- Desactivar SiriPlus conserva el recorrido nativo de Siri. El DEB 0.1.8 permite volver a la versión anterior, que **crea chats normales**; no es una solución temporal.
+- El plazo del cliente anterior era 18 segundos y la retención de Siri, 20. Quedan pendientes las latencias y la persistencia de sesión del transporte web.
 
 ## Referencias
 
-Las [cabeceras públicas de runtime](https://github.com/qingralf/iOS18-Runtime-Headers/tree/cfdd406d3a0bbac8473571dda5482e155b1cc402) orientaron la investigación y las firmas se contrastaron en el dispositivo. También se consultaron la [documentación de Logos](https://theos.dev/docs/logos-syntax), los [ajustes de accesibilidad de Siri de Apple](https://support.apple.com/es-es/guide/iphone/iphaff1d606/ios) y la [identidad pública de la app ChatGPT](https://chatgpt.com/.well-known/apple-app-site-association).
+[Chat temporal de ChatGPT](https://help.openai.com/en/articles/8914046-temporary-chat-in-chatgpt): no aparece en el historial mientras sigue siendo temporal y no se guarda; OpenAI puede conservar una copia hasta 30 días por seguridad. [Almacén persistente identificado de WebKit](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/init(foridentifier:)), disponible desde iOS 17. Las cabeceras públicas de runtime orientaron el trabajo nativo y las firmas utilizadas se contrastaron en el dispositivo.
